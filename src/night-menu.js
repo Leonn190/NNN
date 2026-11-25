@@ -148,6 +148,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
       : file.startsWith('palhaca-') ? 'palhaca.ogg' : 'scream.wav';
     const source = './public/images/jumpscares/' + file;
     preview.hidden = false;
+    preview.dataset.scene = isBottomClown ? 'closet' : 'office';
     title.dataset.scare = isShadow ? 'shadow' : isBottomClown ? 'clown-bottom' : 'default';
     title.dataset.defeat = 'blackout';
     preview.focus({ preventScroll: true });

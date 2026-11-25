@@ -432,7 +432,7 @@ function createCinematics() {
       if (kind === 'death' && deathTyped) later(() => stop(), 6200);
     };
     audio.src = ASSETS[kind].audio;
-    audio.volume = kind === 'death' ? .72 : .65;
+    audio.volume = (kind === 'death' ? .72 : .65) * .93;
     audio.currentTime = 0;
     const playback = audio.play();
     if (playback?.then && kind === 'credits') {

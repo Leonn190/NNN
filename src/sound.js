@@ -559,7 +559,7 @@ class SoundEngine {
     const now = this.context.currentTime;
     highpass.frequency.setTargetAtTime(phone ? phone.highpassHz : behindDoor ? 240 : 170, now, .045);
     lowpass.frequency.setTargetAtTime(phone ? (behindDoor ? phone.closetLowpassHz : phone.lowpassHz)
-      : behindDoor ? 1100 : profile === 'tsundere' ? 2600 : 4400, now, .045);
+      : behindDoor ? 1100 : 4400, now, .045);
     panner.pan.setTargetAtTime(pan * .85, now, .045);
     gain.gain.setTargetAtTime(volume, now, .045);
   }

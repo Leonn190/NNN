@@ -937,11 +937,11 @@ function updateRadioMix() {
   const relative = Math.max(-1, Math.min(1, 2 * offset / (viewport.width || 1)));
   const closetPan = -.55 * Math.cos(state.closetPan * Math.PI);
   const pan = Math.round((hiding ? closetPan : relative) * 100) / 100;
-  // All tracks play from the same desk-radio speaker processing. Tsundere's
-  // brighter master also receives a small tone/level adjustment.
+  // All four files carry the same speaker treatment; keep the existing level trim.
   const profile = ['playing', 'ending'].includes(sound.phone?.status) ? 'phone'
     : radioMusic.src.endsWith('/' + endingAssets.newRadioTrack) ? 'tsundere' : 'normal';
-  const normalization = 1;
+  // The unlocked credits bonus is separate from the four desk-radio songs.
+  const normalization = profile === 'phone' || radioMusic.src.endsWith('/' + endingAssets.creditsRadioTrack) ? 1 : .95;
   if (pan === radioMixPan && hiding === radioMixHiding
       && normalization === radioMixNormalization && profile === radioMixProfile) return;
   radioMixPan = pan;
@@ -1269,6 +1269,7 @@ function stopShift() {
 }
 
 function releaseShiftImages() {
+  clearDefeatScene();
   cameraComposition.clear();
   for (const image of [dom.techArt, dom.shadowOfficeArt, dom.shadowSprite,
     dom.smoresRoom, dom.smoresVent, ...officeLayers.map(layer => layer.image)]) clearImageSource(image);
@@ -1279,6 +1280,44 @@ function releaseShiftImages() {
 function prepareDefeat() {
   stopShift();
   dom.playfield.inert = true;
+}
+
+let defeatScene;
+
+function clearDefeatScene() {
+  defeatScene?.remove();
+  defeatScene = undefined;
+}
+
+function preserveDefeatScene() {
+  clearDefeatScene();
+  // Snapshot before stopShift clears lights, threats and camera overlays. Keep
+  // the game attributes/custom properties that select the current scene layers.
+  defeatScene = dom.game.cloneNode(false);
+  defeatScene.removeAttribute('id');
+  defeatScene.classList.add('defeat-scene');
+  defeatScene.inert = true;
+  defeatScene.setAttribute('aria-hidden', 'true');
+  const scene = dom.playfield.cloneNode(true);
+  const originals = [dom.playfield, ...dom.playfield.querySelectorAll('*')];
+  const copies = [scene, ...scene.querySelectorAll('*')];
+  originals.forEach((original, index) => {
+    const copy = copies[index];
+    copy.removeAttribute('id');
+    // cloneNode does not copy canvas pixels (camera map and resource meters).
+    if (original instanceof HTMLCanvasElement && original.width && original.height) {
+      copy.getContext('2d')?.drawImage(original, 0, 0);
+    }
+    const style = getComputedStyle(original);
+    if (style.animationName !== 'none' || style.transitionDuration !== '0s') {
+      for (const property of ['transform', 'filter', 'opacity', 'visibility', 'clip-path']) {
+        copy.style.setProperty(property, style.getPropertyValue(property));
+      }
+      copy.style.animation = 'none';
+    }
+  });
+  defeatScene.append(scene);
+  dom.game.append(defeatScene);
 }
 
 function clearJumpscareArt() {
@@ -1343,6 +1382,7 @@ function deathCause(source) {
 
 function beginJumpscare(source) {
   if (state.complete || dom.game.dataset.defeat) return;
+  preserveDefeatScene();
   const death = state.shift?.number ? notesSystem.recordDeath(state.shift.number, deathCause(source)) : null;
   const guardCounter = $('#game-over-guards');
   guardCounter.hidden = !state.shift?.number;
@@ -1412,6 +1452,7 @@ function revealGameOver() {
 }
 
 function prepareShift(shift) {
+  clearDefeatScene();
   cinematics.stop(false);
   deathCinematicPending = false;
   state.shift = shift;

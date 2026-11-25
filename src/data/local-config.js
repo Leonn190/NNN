@@ -299,8 +299,8 @@ window.NathGame.localConfig = {
     "menuMusic": {
       "startSeconds": 27,
       "fadeSeconds": 2,
-      "initialVolume": 0.0736,
-      "volume": 0.5336
+      "initialVolume": 0.067712,
+      "volume": 0.490912
     },
     "observation": {
       "leftPanFraction": 0.55,

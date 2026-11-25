@@ -92,7 +92,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
 #custom-debug[aria-pressed="true"]{border-color:#b8e0db;color:#d0fff6}
 .extras-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,1cqh,10px)}
 .extras-grid button{text-align:left;min-width:0}
-.extras-preview{position:absolute;z-index:8;inset:0;background:#000;outline:none}
+.extras-preview{position:absolute;z-index:8;inset:0;background:#08070d url("../../public/images/office/states/open-dark.webp") center / auto 100% no-repeat;outline:none}
+.extras-preview[data-scene="closet"]{background-image:url("../../public/images/office/closet/states/open/sala-vazia--porta-vazia.webp");background-size:cover}
 .extras-preview .jumpscare,.extras-preview .death-flash{position:absolute;inset:0}
 @container(max-height:680px){
   .title-content{padding-block:clamp(12px,5cqh,28px);gap:clamp(8px,4cqh,22px)}
@@ -760,20 +761,17 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
 
 .jumpscare,.death-flash,.game-over{position:absolute;inset:0;z-index:50}
 .jumpscare,.death-flash{display:none;pointer-events:none}
-.game[data-defeat] :is(.hud-top,.monitor-handle,.movement-debug,.initial-hint,.toast,.feed-heading,.camera-controls){
+.game[data-defeat] :is(.hud-top,.resource-hud,.monitor-handle,.movement-debug,.initial-hint,.toast,.feed-heading,.camera-controls){
   visibility:hidden;
 }
-.game[data-defeat] :is(.office-view,.cameras-view){
-  filter:brightness(.42) saturate(.46) blur(3px);
-  transform:scale(1.06);
-}
+.defeat-scene{position:absolute;inset:0;width:100%;height:100%;max-width:none;z-index:49;pointer-events:none}
+.defeat-scene *{animation-play-state:paused!important;transition:none!important}
 .game:is([data-defeat="blackout"],[data-defeat="scare"]) .jumpscare{
   display:grid;
   place-items:center;
   overflow:hidden;
-  background:#000;
+  background:transparent;
 }
-.game[data-defeat="scare"] :is(.office-view,.cameras-view){animation:scare-distortion .29s steps(3,end) infinite}
 .game[data-defeat="over"] .playfield{display:none}
 .playfield:has(.shift-complete:not([hidden])) :is(.office-view,.computer-view,.closet-view){visibility:hidden}
 .playfield:has(.shift-complete:not([hidden])) .cameras-view{display:none}
@@ -789,7 +787,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
   filter:none;mask-image:none;
 }
 .game[data-defeat="scare"] .jumpscare-art{visibility:visible;animation:none}
-.game[data-scare="shadow"] .jumpscare{background:#030107}
 .game[data-scare="shadow"][data-defeat="scare"] .jumpscare-art{inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;animation:none;mask-image:none}
 @keyframes scare-impact{
   0%{transform:scale(.91) translateY(3%)}
@@ -806,7 +803,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
   background:radial-gradient(ellipse at center,#ef203c,#640012 62%,#190007 100%);
   animation:death-flash .23s cubic-bezier(.19,1,.32,1) both;
 }
-.game[data-scare="clown-bottom"] .jumpscare{background:#000}
 .game[data-scare="clown-bottom"] .jumpscare::after{content:none}
 .game[data-scare="clown-bottom"][data-defeat="scare"] .jumpscare-art{
   inset:0;width:100%;height:100%;object-fit:cover;object-position:center bottom;
