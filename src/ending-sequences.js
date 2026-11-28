@@ -1,5 +1,6 @@
 (() => {
 'use strict';
+const scaleVolume = value => window.NathGame.masterVolume?.scale(value) ?? value;
 
 // Créditos cinematográficos: 12 cenas com cortes em segundos exatos da trilha (3min20s).
 // Nomes musicais identificam os respectivos criadores, sem implicar licenciamento.
@@ -432,7 +433,7 @@ function createCinematics() {
       if (kind === 'death' && deathTyped) later(() => stop(), 6200);
     };
     audio.src = ASSETS[kind].audio;
-    audio.volume = (kind === 'death' ? .72 : .65) * .93;
+    audio.volume = scaleVolume((kind === 'death' ? .72 : .65) * .93);
     audio.currentTime = 0;
     const playback = audio.play();
     if (playback?.then && kind === 'credits') {

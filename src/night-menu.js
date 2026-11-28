@@ -1,6 +1,8 @@
 (() => {
 'use strict';
 
+const scaleVolume = value => window.NathGame.masterVolume?.scale(value) ?? value;
+
 function createNightMenu(config, { prepareShift, startShift, onEnter,
   canPlayCampaign = () => true, onSelectCampaign = () => {},
   onDeleteCampaign = () => {}, remainingGuards = () => 12,
@@ -24,6 +26,11 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
   const extrasButton = $('#open-extras');
   const customScreen = $('#custom-night');
   const extrasScreen = $('#extras-menu');
+  const tutorialButton = $('#open-tutorial');
+  const tutorialScreen = $('#tutorial-menu');
+  const closeTutorial = $('#close-tutorial');
+  const volumeButton = $('#menu-volume');
+  const masterVolume = window.NathGame.masterVolume;
   const preview = $('#extras-preview');
   const previewImage = $('#extras-jumpscare-image');
   const previewSound = $('#extras-jumpscare-sound');
@@ -154,7 +161,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     preview.focus({ preventScroll: true });
     music.pause();
     previewSound.src = './public/audio/jumpscares/' + sound;
-    previewSound.volume = timing.volume;
+    previewSound.volume = scaleVolume(timing.volume);
     previewSound.currentTime = 0;
     previewSound.play().catch(() => {});
 
@@ -209,6 +216,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     else delete title.dataset.submenu;
     customScreen.hidden = mode !== 'custom';
     extrasScreen.hidden = mode !== 'extras';
+    if (tutorialScreen) tutorialScreen.hidden = mode !== 'tutorial';
     titleContent.querySelector('.title-actions').inert = Boolean(mode);
     updateGlitches();
     focus?.focus();
@@ -236,11 +244,11 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     musicFrame = undefined;
     if (title.hidden || title.inert || music.paused) return;
     const progress = Math.min(1, Math.max(0, (music.currentTime - settings.startSeconds) / settings.fadeSeconds));
-    music.volume = settings.initialVolume + (settings.volume - settings.initialVolume) * progress;
+    music.volume = scaleVolume(settings.initialVolume + (settings.volume - settings.initialVolume) * progress);
     if (progress < 1) musicFrame = requestAnimationFrame(fadeMusic);
   }
   function startMusicFade() {
-    if (musicFrame === undefined && music.volume !== settings.volume) fadeMusic();
+    if (musicFrame === undefined && music.volume !== scaleVolume(settings.volume)) fadeMusic();
   }
   function cancelMusicFade() {
     if (musicFrame !== undefined) cancelAnimationFrame(musicFrame);
@@ -260,7 +268,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     title.inert = false;
     showSubmenu(null, slots.length ? continuation[0].button : start);
     music.currentTime = settings.startSeconds;
-    music.volume = settings.initialVolume;
+    music.volume = scaleVolume(settings.initialVolume);
     cancelMusicFade();
     music.play().catch(() => {});
   }
@@ -349,6 +357,25 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     }
   });
 
+  function renderVolumeSetting() {
+    if (!volumeButton || !masterVolume) return;
+    volumeButton.setAttribute('aria-label', 'Volume: ' + masterVolume.level + ' de 4');
+    volumeButton.querySelectorAll('i').forEach((bar, index) => {
+      bar.classList.toggle('is-lit', index < masterVolume.level);
+    });
+  }
+
+  renderVolumeSetting();
+  volumeButton?.addEventListener('click', () => {
+    if (!masterVolume) return;
+    masterVolume.setLevel((masterVolume.level + 1) % 5);
+    renderVolumeSetting();
+    cancelMusicFade();
+    fadeMusic();
+  });
+  tutorialButton?.addEventListener('click', () => showSubmenu('tutorial', closeTutorial));
+  closeTutorial?.addEventListener('click', () => showSubmenu(null, tutorialButton));
+
   function enter() {
     entry.hidden = true;
     show();
@@ -410,6 +437,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     if (!preview.hidden) { stopPreview(); $('#extras-list button').focus(); }
     else if (!customScreen.hidden) showSubmenu(null, customButton);
     else if (!extrasScreen.hidden) showSubmenu(null, extrasButton);
+    else if (tutorialScreen && !tutorialScreen.hidden) showSubmenu(null, tutorialButton);
   });
   entryButton.disabled = false;
   music.addEventListener('playing', startMusicFade);

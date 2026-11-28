@@ -46,7 +46,8 @@ function publicationFiles() {
     if (artOnly.test(file)) return false;
     return /\.(?:webp|gif|svg)$/.test(file)
       || /^public\/images\/(?:intro\/[^/]+|cameras\/CAM\d{2}\/technical|office\/closet\/smores-frestas)\.png$/.test(file)
-      || /^public\/images\/ending\/(?:creditos|armarios)\.png$/.test(file);
+      || /^public\/images\/ending\/(?:creditos|armarios)\.png$/.test(file)
+      || file === 'public/images/tutorial-escritorio.png';
   });
   const declared = configAssets(config);
   const publicFiles = new Set(listFiles(root, 'public'));

@@ -1413,7 +1413,7 @@ function beginJumpscare(source) {
   const audioSource = JUMPSCARE_AUDIO + audio;
   if (dom.scareSound.getAttribute('src') !== audioSource) dom.scareSound.src = audioSource;
   dom.scareSound.currentTime = 0;
-  dom.scareSound.volume = controls.jumpscare.volume;
+  dom.scareSound.volume = window.NathGame.masterVolume?.scale(controls.jumpscare.volume) ?? controls.jumpscare.volume;
   dom.scareSound.play().catch(() => {});
 }
 

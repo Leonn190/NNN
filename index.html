@@ -24,6 +24,7 @@
   <script defer src="./src/movement.js"></script>
   <script defer src="./src/scene-art.js"></script>
   <script defer src="./src/map.js"></script>
+  <script defer src="./src/master-volume.js"></script>
   <script defer src="./src/sound.js"></script>
   <script defer src="./src/campaigns.js"></script>
   <script defer src="./src/night-menu.js"></script>
@@ -57,6 +58,8 @@
         <button class="title-start" id="continue-game-2" type="button" lang="pt-BR" hidden><span aria-hidden="true">&gt;&gt;</span> <span id="continue-game-label-2"></span></button>
         <button class="title-start" id="open-custom" type="button"><span aria-hidden="true">&gt;&gt;</span> Custom Night</button>
         <button class="title-start" id="open-extras" type="button"><span aria-hidden="true">&gt;&gt;</span> Extras</button>
+        <button class="title-start" id="open-tutorial" type="button" lang="pt-BR"><span aria-hidden="true">&gt;&gt;</span> Tutorial</button>
+        <button class="title-start" id="menu-volume" type="button" lang="pt-BR" aria-label="Volume: 3 de 4"><span aria-hidden="true">&gt;&gt;</span> Volume <span class="menu-volume-bars" aria-hidden="true"><i class="is-lit"></i><i class="is-lit"></i><i class="is-lit"></i><i></i></span></button>
       </nav>
     </div>
     <div id="campaign-stars" class="campaign-stars" role="img" aria-label="Conquistas desbloqueadas" hidden>
@@ -93,6 +96,10 @@
         <button type="button" data-cinematic="death">12ª morte · Armários</button>
       </div>
       <div class="custom-actions"><button type="button" id="close-extras">Voltar</button></div>
+    </section>
+    <section class="tutorial-menu" id="tutorial-menu" role="dialog" aria-modal="true" aria-label="Tutorial: controles do escritório" hidden>
+      <img src="./public/images/tutorial-escritorio.png" alt="Guia de controles do escritório: comandos por clique e teclado" loading="lazy" draggable="false">
+      <div class="custom-actions"><button type="button" id="close-tutorial">Voltar</button></div>
     </section>
     <span class="menu-version" aria-label="Versão 1.0">VER 1.0</span>
     <div id="extras-preview" class="extras-preview" role="dialog" aria-modal="true" aria-label="Prévia do susto" tabindex="-1" hidden>

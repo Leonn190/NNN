@@ -1,5 +1,6 @@
 (() => {
 'use strict';
+const scaleVolume = value => window.NathGame.masterVolume?.scale(value) ?? value;
 const sampleFiles = {
   musicBox: 'audio/characters/palhaca/caixa-de-musica.mp3',
   vent: 'audio/characters/smores/duto.mp3',
@@ -194,7 +195,7 @@ class SoundEngine {
     }
     if (this.sanityMusicBox) {
       const { audio } = this.sanityMusicBox;
-      const target = box.maxVolume * intensity;
+      const target = scaleVolume(box.maxVolume * intensity);
       const seconds = sanity > 1 ? box.releaseSeconds : box.transitionSeconds;
       audio.volume += (target - audio.volume) * (1 - Math.exp(-dt / seconds));
       if (sanity > 1 && audio.volume < .0001) {
@@ -209,7 +210,7 @@ class SoundEngine {
       this.fearState ? this.fearRules.ambientDuck : 1);
     this.ambienceDuck += (targetDuck - this.ambienceDuck)
       * (1 - Math.exp(-dt / (targetDuck < this.ambienceDuck ? mix.duckSeconds : mix.releaseSeconds)));
-    if (this.ambient) this.ambient.gain.gain.setTargetAtTime(options.humVolume * this.ambienceDuck, this.context.currentTime, .1);
+    if (this.ambient) this.ambient.gain.gain.setTargetAtTime(scaleVolume(options.humVolume * this.ambienceDuck), this.context.currentTime, .1);
     if (now >= this.nextAmbienceAt) this.beginAmbience(now, sanity);
     for (const key of ['ambienceVoice', 'retiringAmbience']) {
       const voice = this[key];
@@ -226,7 +227,7 @@ class SoundEngine {
         voice.releaseEnvelope ??= voice.envelope;
         voice.envelope = voice.releaseEnvelope * Math.max(0, 1 - (now - voice.releaseAt) / voice.releaseSeconds);
       } else voice.envelope = Math.min(1, (now - voice.startedAt) / voice.attackSeconds);
-      audio.volume = track.volume * voice.envelope * this.ambienceDuck;
+      audio.volume = scaleVolume(track.volume * voice.envelope * this.ambienceDuck);
       if (audio.ended || audio.nightPlaybackFailed || (voice.releaseAt !== undefined && voice.envelope === 0)) {
         audio.pause();
         this[key] = null;
@@ -257,7 +258,7 @@ class SoundEngine {
         voices.push(audio);
       }
     }
-    audio.volume = volume;
+    audio.volume = scaleVolume(volume);
     audio.currentTime = 0;
     this.lastSampleVoice.set(file, audio);
     audio.play().catch(() => {});
@@ -287,7 +288,7 @@ class SoundEngine {
       voices.push(voice);
     }
     if (voice.panner) voice.panner.pan.value = pan;
-    voice.audio.volume = volume;
+    voice.audio.volume = scaleVolume(volume);
     voice.audio.currentTime = 0;
     voice.audio.play().catch(() => {});
   }
@@ -298,7 +299,7 @@ class SoundEngine {
     const sample = this.samples.get(file);
     if (!sample) return;
     this.exclusiveSample = new Audio(sample.src);
-    this.exclusiveSample.volume = volume;
+    this.exclusiveSample.volume = scaleVolume(volume);
     this.exclusiveSample.play().catch(() => {});
   }
   stopExclusiveSample() {
@@ -313,7 +314,7 @@ class SoundEngine {
       return;
     }
     if (audio.loop) {
-      if (audio.volume !== volume) audio.volume = volume;
+      if (audio.volume !== scaleVolume(volume)) audio.volume = scaleVolume(volume);
       return;
     }
     audio.loop = true;
@@ -395,8 +396,8 @@ class SoundEngine {
       // Follow actual playback rather than a timer: loading/autoplay delays cannot
       // advance the loop envelope ahead of the incoming recording.
       const blend = other.playing ? Math.min(1, other.audio.currentTime / overlap) : 0;
-      current.audio.volume = rule.volume * layer.envelope * (1 - blend);
-      other.audio.volume = rule.volume * layer.envelope * blend;
+      current.audio.volume = scaleVolume(rule.volume * layer.envelope * (1 - blend));
+      other.audio.volume = scaleVolume(rule.volume * layer.envelope * blend);
       if (other.playing && (blend === 1 || current.audio.ended)) {
         current.playing = false;
         current.audio.pause();
@@ -430,7 +431,7 @@ class SoundEngine {
     const gain = this.context.createGain();
     osc.type='sine'; osc.frequency.value=55;
     filter.type='lowpass';filter.frequency.value=155;
-    gain.gain.value=this.nightAudio?.ambience.humVolume ?? .018;
+    gain.gain.value=scaleVolume(this.nightAudio?.ambience.humVolume ?? .018);
     osc.connect(filter).connect(gain).connect(this.context.destination);
     osc.start();
     this.ambient = { osc, filter, gain };
@@ -464,6 +465,8 @@ class SoundEngine {
   }
   tone({frequency=330, endingFrequency=120, duration=.12, volume=.06, wave='triangle'}={}) {
     if (!this.active || this.context?.state !== 'running') return;
+    volume = scaleVolume(volume);
+    if (volume === 0) return;
     const osc=this.context.createOscillator();
     const gain=this.context.createGain();
     const t=this.context.currentTime;
@@ -591,7 +594,7 @@ class SoundEngine {
     const volume = (behindDoor ? (phone?.closetVolume ?? .035) : (phone?.volume ?? .13) * (1 - .4 * Math.abs(pan)))
       * normalization * recordingGain;
     if (!this.radio) {
-      if (media.volume !== volume) media.volume = volume;
+      if (media.volume !== scaleVolume(volume)) media.volume = scaleVolume(volume);
       return;
     }
     const { highpass, lowpass, panner, gain } = this.radio;
@@ -606,7 +609,7 @@ class SoundEngine {
     lowpass.frequency.setTargetAtTime(phone ? (behindDoor ? phone.closetLowpassHz : phone.lowpassHz)
       : behindDoor ? 1100 : 4400, now, .045);
     panner.pan.setTargetAtTime(pan * .85, now, .045);
-    gain.gain.setTargetAtTime(volume, now, .045);
+    gain.gain.setTargetAtTime(scaleVolume(volume), now, .045);
   }
 
   stats() {
