@@ -44,7 +44,7 @@ const dom = {
   desktopPower: $('#desktop-power'), shutdownDesktop: $('#shutdown-desktop'),
   officeCharacters: $('#office-characters'), corridorCharacters: $('#corridor-characters'),
   smoresVent: $('#smores-vent'), smoresRoom: $('#smores-room'), invasionFlash: $('#invasion-flash'),
-  officeCloset: $('#office-closet'), officeRadio: $('#office-radio'),
+  officeCloset: $('#office-closet'), officeRadio: $('#office-radio'), officePhone: $('#office-phone'),
   clownPeek: $('#clown-peek'), officeGate: $('#office-gate'), officeLight: $('#office-light'),
   closet: $('#closet-view'), closetExit: $('#closet-exit'), closetLight: $('#closet-light'),
   closetScene: $('#closet-composition'), closetDoorArt: $('#closet-door-art'), closetBeam: $('#closet-beam'),
@@ -1039,7 +1039,7 @@ function stopRadio() {
 function mutePhoneCall() {
   const phone = sound.phone;
   const recording = phone?.file && !radioMusic.paused && radioMusic.src.endsWith('/' + phone.file);
-  if (!phone || (!recording && !['playing', 'ending'].includes(phone.status))) return false;
+  if (!phone || (!recording && !['pending', 'playing', 'ending'].includes(phone.status))) return false;
   phone.status = 'muted';
   state.radioAutoPending = false;
   stopRadio();
@@ -1049,8 +1049,8 @@ function mutePhoneCall() {
 function toggleRadio() {
   if (state.complete || state.closetTransition || state.mode !== 'office') return;
   if (!movement.snapshot().radioAvailable) { sound.playConfiguredEffect('error'); return; }
-  if (mutePhoneCall()) return;
-  if (sound.phone?.status === 'pending') sound.phone.status = 'muted';
+  // The pink music radio cannot silence the narrative call.
+  if (['pending', 'playing', 'ending'].includes(sound.phone?.status)) return;
   if (radioPlayback) {
     stopRadio();
     return;
@@ -1632,6 +1632,8 @@ function startShift() {
   state.radioAutoPending = true;
   sound.startShift();
   dom.game.inert = false;
+  dom.hint.textContent = 'CLIQUE NO MONITOR OU PRESSIONE S PARA ABRIR O COMPUTADOR'
+    + (sound.phone?.status === 'pending' ? ' · PRESSIONE M PARA MUTAR A LIGAÇÃO' : '');
   dom.hint.hidden = false;
   dom.officeMonitor.focus({ preventScroll: true });
   updateMovementDebug();
@@ -2066,18 +2068,16 @@ document.addEventListener('click', event => {
   if (event.target === document.body) closeComputer();
 });
 dom.officeCloset.addEventListener('click', () => beginClosetTransition('enter'));
-let radioMutedOnPointerDown = false;
-dom.officeRadio.addEventListener('pointerdown', event => {
-  radioMutedOnPointerDown = false;
-  if (event.button !== 0 || state.complete || state.closetTransition || state.mode !== 'office') return;
-  state.targetPan = state.pan;
-  radioMutedOnPointerDown = mutePhoneCall();
-});
-dom.officeRadio.addEventListener('pointercancel', () => { radioMutedOnPointerDown = false; });
-dom.officeRadio.addEventListener('click', event => {
-  const consumed = radioMutedOnPointerDown && event.detail > 0;
-  radioMutedOnPointerDown = false;
-  if (!consumed) toggleRadio();
+for (const button of [dom.officeRadio, dom.officePhone]) {
+  button.addEventListener('pointerdown', event => {
+    if (event.button === 0 && !state.complete && !state.closetTransition && state.mode === 'office') {
+      state.targetPan = state.pan;
+    }
+  });
+}
+dom.officeRadio.addEventListener('click', toggleRadio);
+dom.officePhone.addEventListener('click', () => {
+  if (!state.complete && !state.closetTransition && state.mode === 'office') mutePhoneCall();
 });
 function setRadioPlaying(on) {
   if (state.radioPlaying === on) return;
@@ -2356,7 +2356,7 @@ dom.office.addEventListener('pointermove', event => {
     state.targetPan = Math.max(-maxPanShift(), Math.min(maxPanShift(), state.targetPan + change));
     return;
   }
-  if ([dom.officeRadio, dom.officeGate, dom.officeLight].includes(event.target)) {
+  if ([dom.officeRadio, dom.officePhone, dom.officeGate, dom.officeLight].includes(event.target)) {
     state.targetPan = state.pan;
     return;
   }
@@ -2421,6 +2421,11 @@ document.addEventListener('keydown', event => {
   if (dom.game.hidden || state.complete || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.target?.isContentEditable || event.target?.closest?.('input, textarea, select, [role="textbox"]')) return;
   const key = event.key.toLowerCase();
+  if (key === 'm') {
+    event.preventDefault();
+    if (!event.repeat) mutePhoneCall();
+    return;
+  }
   if ((key === 'escape' || key === 'q') && !dom.desktop.hidden) {
     event.preventDefault();
     if (!event.repeat) closeComputer();
