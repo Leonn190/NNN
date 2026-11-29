@@ -1404,7 +1404,7 @@ window.NathGame.localConfig = {
           },
           "maid": {
             "corridor": [
-              3.55,
+              3.26,
               0.074
             ]
           },
