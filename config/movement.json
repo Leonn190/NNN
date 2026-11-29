@@ -26,8 +26,8 @@
       5,
       8
     ],
-    "huntBonus": 40,
-    "huntPenalty": 20,
+    "huntBonus": 50,
+    "huntPenalty": 25,
     "occupancyPenaltyPerActor": 40,
     "occupancyGroups": {
       "vip": [

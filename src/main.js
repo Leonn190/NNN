@@ -261,10 +261,10 @@ const map = makeCameraMap({
   canvas: $('#map-canvas'),
   onToggleGate(id) {
     if (state.mode !== 'cameras') return;
-    if (state.shift?.number === 1 && !movement.gateControlsAvailable(id)) return sound.playConfiguredEffect('error');
+    if (!movement.gateControlsAvailable(id)) return sound.playConfiguredEffect('error');
     advanceGame(performance.now(), { type: 'gate', id, source: 'cameras' });
   },
-  onDeniedGate() { if (state.shift?.number === 1) sound.playConfiguredEffect('error'); },
+  onDeniedGate() { if (state.shift?.number === 1 || movement.snapshot().blackout) sound.playConfiguredEffect('error'); },
   onSelect(id) {
     if (!state.complete) changeCamera(id, true);
   }
@@ -366,6 +366,14 @@ const movement = createMovement(config, {
     } else if (event === 'electricalRestored') {
       sound.playSample('reboot', .35);
       announce('Sinal e controle dos portões restaurados.');
+    } else if (event === 'campaignFinale') {
+      clearCameraScare();
+      clearCameraInterference();
+      gateStatic = goticaStaticAt = undefined;
+      state.radioAutoPending = false;
+      stopRadio();
+      sound.stopSamples();
+      officeChanged = movementChanged = true;
     } else if (event === 'loss') {
       if (value === 'shadow') beginJumpscare(SHADOW_IMAGE);
       else if (value === 'palhaca') {
@@ -399,10 +407,10 @@ function updateOfficeView() {
     dom.office.dataset.gate = closed ? 'closed' : 'open';
     dom.office.dataset.flashlight = String(illuminated);
     dom.officeGate.setAttribute('aria-pressed', String(closed));
-    dom.officeGate.disabled = !doorsOnline && state.shift?.number !== 1;
+    dom.officeGate.disabled = !doorsOnline && state.shift?.number !== 1 && !movement.snapshot().blackout;
     dom.officeGate.setAttribute('aria-disabled', String(!doorsOnline));
     dom.officeLight.setAttribute('aria-pressed', String(state.flashlight));
-    dom.officeLight.disabled = lightBlocked && !deniedLight;
+    dom.officeLight.disabled = lightBlocked && !deniedLight && movement.flashlightAvailable();
     dom.officeLight.setAttribute('aria-disabled', String(lightBlocked));
     dom.corridorCharacters.hidden = !illuminated;
     setImageSource(dom.officeArt, OFFICE.images[view]);
@@ -778,7 +786,8 @@ function setMode(mode, withSound = true, force = false) {
 }
 
 function openComputer() {
-  if (state.mode !== 'office' || state.closetTransition || state.complete || movement.snapshot().blackout) return;
+  if (state.mode !== 'office' || state.closetTransition || state.complete) return;
+  if (movement.snapshot().blackout) { sound.playConfiguredEffect('error'); return; }
   if (state.monitorTransition || cameraApp.launchEndAt !== null) {
     const now = performance.now();
     advanceGame(now);
@@ -801,6 +810,7 @@ function closeComputer() {
 
 function toggleComputerPower() {
   if (dom.desktop.hidden || state.complete || state.closetTransition || !dom.cameraScare.hidden) return;
+  if (movement.snapshot().blackout) { sound.playConfiguredEffect('error'); return; }
   const now = performance.now();
   if (state.monitorTransition) {
     advanceGame(now);
@@ -983,7 +993,7 @@ function mutePhoneCall() {
 
 function toggleRadio() {
   if (state.complete || state.closetTransition || state.mode !== 'office') return;
-  if (!movement.snapshot().radioAvailable) return;
+  if (!movement.snapshot().radioAvailable) { sound.playConfiguredEffect('error'); return; }
   if (mutePhoneCall()) return;
   if (sound.phone?.status === 'pending') sound.phone.status = 'muted';
   if (radioPlayback) {
@@ -1086,7 +1096,7 @@ function setClosetView(view) {
   dom.closetLight.hidden = view !== 'back';
   clearFlashlight();
   if (state.mode === 'closet') {
-    if (!movement.snapshot().clownFinale) sound.setSampleLoop('musicBox', view === 'back' ? .065 : .035);
+    if (!movement.snapshot().clownFinale && !movement.snapshot().finale) sound.setSampleLoop('musicBox', view === 'back' ? .065 : .035);
     dom.closet.focus({ preventScroll: true });
   }
 }
@@ -1095,7 +1105,8 @@ function officeFlashlightDenied() {
   return shadowAttacking || movement.officeState().smores === 'room';
 }
 function rejectFlashlightAttempt() {
-  if (state.complete || state.closetTransition || state.mode !== 'office' || !officeFlashlightDenied()) return false;
+  if (state.complete || state.closetTransition || !['office','closet'].includes(state.mode)) return false;
+  if (movement.flashlightAvailable() && !(state.mode === 'office' && officeFlashlightDenied())) return false;
   sound.playConfiguredEffect('error');
   return true;
 }
@@ -1157,7 +1168,7 @@ function advanceClosetTransition(now) {
       case 'enter':
         resetClosetPan();
         setMode('closet', false);
-        if (!movement.snapshot().clownFinale) sound.setSampleLoop('musicBox', .035);
+        if (!movement.snapshot().clownFinale && !movement.snapshot().finale) sound.setSampleLoop('musicBox', .035);
         dom.closet.focus({ preventScroll: true });
         break;
       case 'exit':
@@ -1171,6 +1182,7 @@ function advanceClosetTransition(now) {
   if (now >= transition.endAt) {
     clearClosetTransition();
     if (transition.kind === 'exit') return { type: 'returnToOffice', source: 'closet' };
+    if (transition.kind === 'enter' && movement.snapshot().finale) return { type: 'closetEntered' };
   }
 }
 
@@ -1211,7 +1223,6 @@ function updateClockUI(progress) {
 
 function finishShift() {
   stopShift();
-  releaseShiftImages();
   const { number } = state.shift;
   const campaignComplete = number === config.night.campaign.length;
   let campaignResult = null;
@@ -1229,18 +1240,35 @@ function finishShift() {
   $('#shift-message').textContent = campaignComplete ? 'Você sobreviveu às nove noites.'
     : !number && !debugEnabled() ? `Custom Night concluída · ${state.shift.customPoints ?? 0} pontos.`
     : 'Noite concluída.';
-  dom.nextShift.hidden = !number || campaignComplete;
+  dom.nextShift.hidden = !number;
+  dom.nextShift.textContent = campaignComplete ? 'NOITE 10 (MAX NIGHT)' : 'PRÓXIMA NOITE';
   const showCompletion = () => {
     dom.game.inert = false;
     dom.complete.hidden = false;
     (dom.nextShift.hidden ? dom.restart : dom.nextShift).focus({ preventScroll: true });
   };
-  sound.playSample('chimes');
   if (campaignComplete && campaignResult?.closed) {
     dom.complete.hidden = true;
     dom.game.inert = true;
-    cinematics.play('credits', { onFinish: showCompletion });
-  } else showCompletion();
+    dom.game.dataset.campaignEnding = 'pink';
+    const completedShift = state.shift;
+    sound.playCompletionChimes(() => {
+      if (state.shift !== completedShift || !state.complete || dom.game.hidden) return;
+      dom.game.dataset.campaignEnding = 'black';
+      setTimeout(() => {
+        if (state.shift !== completedShift || !state.complete || dom.game.hidden) return;
+        releaseShiftImages();
+        cinematics.play('credits', { onFinish: () => {
+          delete dom.game.dataset.campaignEnding;
+          showCompletion();
+        } });
+      }, 700);
+    });
+  } else {
+    releaseShiftImages();
+    sound.playSample('chimes');
+    showCompletion();
+  }
 }
 
 function stopShift() {
@@ -1485,6 +1513,7 @@ function prepareShift(shift) {
   dom.playfield.inert = false;
   delete dom.game.dataset.defeat;
   delete dom.game.dataset.scare;
+  delete dom.game.dataset.campaignEnding;
   $('#game-over-status').textContent = 'SINAL PERDIDO';
   $('#retry-night').textContent = 'TENTAR NOVAMENTE';
   $('#night-mode').textContent = shift.label;
@@ -1693,16 +1722,18 @@ let renderedElectrical;
 function renderElectrical(fault = movement.electricalFault()) {
   if (renderedElectrical === fault) return;
   renderedElectrical = fault;
-  map.setGateControls(movement.gateControlsAvailable(), state.shift?.number === 1);
+  map.setGateControls(movement.gateControlsAvailable(), state.shift?.number === 1 || movement.snapshot().blackout);
   if (state.mode === 'cameras') updateCameraFeed(CAMERAS[state.cameraIndex]);
   updateAudioControl();
   updateOfficeView();
 }
 
 function renderGameFrame(frame, now) {
-  updatePhoneCall(now, frame.radioAvailable);
-  sound.updatePhoneNoise(now / 1000);
-  sound.updateSpecialVoices((now - state.startedAt) / 1000, frame.observingCamera);
+  if (!frame.finale) {
+    updatePhoneCall(now, frame.radioAvailable);
+    sound.updatePhoneNoise(now / 1000);
+    sound.updateSpecialVoices((now - state.startedAt) / 1000, frame.observingCamera);
+  }
   renderElectrical(frame.electricalFault);
   interference.update(now);
   if (gateStatic) {
@@ -1721,8 +1752,10 @@ function renderGameFrame(frame, now) {
     }
   }
   const office = movement.officeState();
-  sound.updateFear(office.invasionActive, office.imminentAttack, now / 1000);
-  sound.updateNightAudio(frame.sanity, now / 1000, office.invasionActive || shadowAttacking);
+  if (!frame.finale) {
+    sound.updateFear(office.invasionActive, office.imminentAttack, now / 1000);
+    sound.updateNightAudio(frame.sanity, now / 1000, office.invasionActive || shadowAttacking);
+  }
   if (dom.invasionFlash.hidden === office.flash) {
     dom.invasionFlash.hidden = !office.flash;
     officeChanged = true;
@@ -1733,11 +1766,12 @@ function renderGameFrame(frame, now) {
   updateClockUI(frame.hours);
   renderResourceState(frame);
   if (!frame.radioAvailable && radioPlayback) stopRadio();
-  autoStartRadio(now);
+  if (!frame.finale) autoStartRadio(now);
   renderShadow(frame.shadow);
   setClownPhase(frame.clownStage);
   if (frame.clownFinale) { dom.clownPeek.hidden = true; clearFlashlight(); }
-  dom.closetLight.disabled = frame.clownFinale || shadowAttacking || !frame.flashlightAvailable;
+  dom.closetLight.disabled = frame.flashlightAvailable && (frame.clownFinale || shadowAttacking);
+  dom.closetLight.setAttribute('aria-disabled', String(frame.clownFinale || shadowAttacking || !frame.flashlightAvailable));
   if (now >= nextHudUpdate) {
     nextHudUpdate = now + 100;
     renderResources(dom, frame);
@@ -1775,11 +1809,15 @@ function renderResourceState({ energy, blackout, computerOn, radioAvailable, fla
     updateOfficeView();
   }
   dom.computerScreen.inert = !computerOn || Boolean(state.monitorTransition);
-  dom.desktopPower.disabled = blackout;
-  dom.officeMonitor.disabled = blackout;
+  // Keep denied controls clickable so the same error sound can acknowledge attempts.
+  dom.desktopPower.disabled = dom.officeMonitor.disabled = dom.officeRadio.disabled = false;
+  dom.desktopPower.setAttribute('aria-disabled', String(blackout));
+  dom.officeMonitor.setAttribute('aria-disabled', String(blackout));
   dom.desktopPower.setAttribute('aria-pressed', String(computerOn));
-  dom.officeRadio.disabled = !radioAvailable;
-  const lightDisabled = !flashlightAvailable || shadowAttacking;
+  dom.officeRadio.setAttribute('aria-disabled', String(!radioAvailable));
+  map.setGateControls(movement.gateControlsAvailable(), state.shift?.number === 1 || blackout);
+  if (!flashlightAvailable) clearFlashlight();
+  const lightDisabled = flashlightAvailable && shadowAttacking;
   if (dom.closetLight.disabled !== lightDisabled) {
     dom.closetLight.disabled = lightDisabled;
     if (lightDisabled) clearFlashlight();
@@ -1798,7 +1836,7 @@ function renderShadow({ phase, camera }) {
   const attacking = phase === 'manifested' || phase === 'searching';
   if (shadowAttacking !== attacking) {
     shadowAttacking = attacking;
-    dom.closetLight.disabled = attacking || !movement.flashlightAvailable();
+    dom.closetLight.disabled = attacking && movement.flashlightAvailable();
     if (attacking) clearFlashlight();
     else updateOfficeView();
   }
@@ -2014,7 +2052,7 @@ dom.closetExit.addEventListener('click', () => beginClosetTransition('exit'));
 function toggleOfficeGate() {
   if (state.complete || state.mode !== 'office' || state.closetTransition) return;
   if (!movement.gateControlsAvailable(OFFICE.gate)) {
-    if (state.shift?.number === 1) sound.playConfiguredEffect('error');
+    if (state.shift?.number === 1 || movement.snapshot().blackout) sound.playConfiguredEffect('error');
     return;
   }
   advanceGame(performance.now(), { type: 'gate', id: OFFICE.gate, source: 'office' });
@@ -2023,7 +2061,7 @@ dom.officeGate.addEventListener('click', toggleOfficeGate);
 for (const button of [dom.officeLight, dom.closetLight]) {
   button.addEventListener('pointerdown', event => {
     if (event.button !== 0 || state.flashlightPointer !== null) return;
-    if (button === dom.officeLight && rejectFlashlightAttempt()) return;
+    if (rejectFlashlightAttempt()) return;
     if (flashlightTarget() !== button) return;
     button.setPointerCapture(event.pointerId);
     state.flashlightPointer = event.pointerId;
@@ -2221,7 +2259,10 @@ const replayShift = () => {
 };
 dom.restart.addEventListener('click', replayShift);
 $('#retry-night').addEventListener('click', replayShift);
-dom.nextShift.addEventListener('click', () => menu.playCampaign(state.shift.number + 1));
+dom.nextShift.addEventListener('click', () => {
+  if (state.shift.number === config.night.campaign.length) menu.playMaxNight();
+  else menu.playCampaign(state.shift.number + 1);
+});
 function returnToMenu() {
   cinematics.stop(false);
   stopShift();
@@ -2233,6 +2274,7 @@ function returnToMenu() {
   dom.playfield.inert = false;
   delete dom.game.dataset.defeat;
   delete dom.game.dataset.scare;
+  delete dom.game.dataset.campaignEnding;
   menu.show();
 }
 dom.returnToMenu.addEventListener('click', returnToMenu);

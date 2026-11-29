@@ -252,8 +252,8 @@ window.NathGame.localConfig = {
         1.8
       ],
       "targetBonus": [
-        12,
-        20
+        15,
+        25
       ],
       "audioModifier": 35,
       "initialStationaryAttempts": 1,
@@ -1220,8 +1220,8 @@ window.NathGame.localConfig = {
         5,
         8
       ],
-      "huntBonus": 40,
-      "huntPenalty": 20,
+      "huntBonus": 50,
+      "huntPenalty": 25,
       "occupancyPenaltyPerActor": 40,
       "occupancyGroups": {
         "vip": [
@@ -1488,6 +1488,7 @@ window.NathGame.localConfig = {
       11
     ],
     "campaignMaxLevel": 11,
+    "scarcityMultiplier": 1.0526315789473684,
     "campaign": [
       {
         "movementDelay": 52,
@@ -1498,7 +1499,7 @@ window.NathGame.localConfig = {
         "sanityEnabled": false,
         "levels": {
           "gotica": 5,
-          "yandere": 4,
+          "yandere": 5,
           "palhaca": 1,
           "padrao": 0,
           "gatinha": 0,
@@ -1515,7 +1516,7 @@ window.NathGame.localConfig = {
         "powerEnabled": true,
         "sanityEnabled": false,
         "levels": {
-          "gotica": 8,
+          "gotica": 9,
           "yandere": 4,
           "palhaca": 2,
           "padrao": 1,
@@ -1608,11 +1609,11 @@ window.NathGame.localConfig = {
           "gotica": 11,
           "yandere": 11,
           "palhaca": 3,
-          "padrao": 6,
+          "padrao": 7,
           "gatinha": 5,
           "maid": 5,
           "smores": 3,
-          "shadow": 2
+          "shadow": 3
         }
       },
       {
@@ -1639,16 +1640,17 @@ window.NathGame.localConfig = {
         "secondsPerHour": 60,
         "hoursToWin": 6,
         "finalSeconds": 20,
+        "finalInvasion": true,
         "powerEnabled": true,
         "sanityEnabled": true,
         "levels": {
           "gotica": 8,
           "yandere": 8,
-          "palhaca": 6,
+          "palhaca": 7,
           "padrao": 11,
           "gatinha": 8,
           "maid": 8,
-          "smores": 3,
+          "smores": 4,
           "shadow": 11
         }
       }
@@ -1659,7 +1661,7 @@ window.NathGame.localConfig = {
     "computerDrain": 0.025,
     "computerIdleFactor": 0.5,
     "gateDrain": 0.24,
-    "officeGateDrain": 0.34,
+    "officeGateDrain": 0.35,
     "radioDrain": 0.055,
     "flashlightDrain": 0.11,
     "eventDrain": {

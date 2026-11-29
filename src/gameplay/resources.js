@@ -53,8 +53,14 @@ function firstTime(low, high, reached) {
   return high;
 }
 
-function createResources({ night: defaults, sanity: sanityRules, power }, night = defaults, onBlackout = () => {}) {
+function createResources({ night: defaults, sanity: baseSanityRules, power }, night = defaults, onBlackout = () => {}) {
   const { hoursToWin, powerEnabled, sanityEnabled, secondsPerHour } = night;
+  const scarcity = night.scarcityMultiplier ?? 100 / 95;
+  const powerFactor = night.powerScarce ? scarcity : 1;
+  const sanityFactor = night.sanityScarce ? scarcity : 1;
+  const scaleLosses = losses => Object.fromEntries(Object.entries(losses).map(([key, value]) => [key, value * sanityFactor]));
+  const sanityRules = { ...baseSanityRules, loss: scaleLosses(baseSanityRules.loss),
+    eventLoss: scaleLosses(baseSanityRules.eventLoss) };
   const fastestHour = secondsPerHour ?? night.clock.fastSecondsPerHour;
   const targetHours = hoursToWin + (night.finalSeconds ?? 0) / fastestHour;
   const clock = { ...night.clock, fastSecondsPerHour: fastestHour };
@@ -84,17 +90,18 @@ function createResources({ night: defaults, sanity: sanityRules, power }, night 
       sanity = clampPercent(sanity - (sanityRules.eventLoss[event] ?? 0));
       if (sanity === 0 && zeroSanityAt === Infinity) zeroSanityAt = now;
     }
-    drainEnergy(power.eventDrain[event] ?? 0, now);
+    drainEnergy((power.eventDrain[event] ?? 0) * powerFactor, now);
   }
 
   const computerDrain = input => computerOn
     ? power.computerDrain * (input.computer || input.camera ? 1 : power.computerIdleFactor) : 0;
   const energyDrain = (input, gates, radio) => powerEnabled && energy > 0
-    ? computerDrain(input) + gates.size * power.gateDrain
+    ? powerFactor * (computerDrain(input) + gates.size * power.gateDrain
       + (gates.has(OFFICE.gate) ? power.officeGateDrain - power.gateDrain : 0)
-      + (radio ? power.radioDrain : 0) + (input.flashlight ? power.flashlightDrain : 0) : 0;
+      + (radio ? power.radioDrain : 0) + (input.flashlight ? power.flashlightDrain : 0)) : 0;
   const sanityChange = (observation, radio) => sanityEnabled && zeroSanityAt === Infinity
-    ? sanityRate(sanityRules, { ...observation, radio, blackout: energy === 0 }) : 0;
+    ? sanityRate(sanityRules, { ...observation, cameraLoss: (observation.cameraLoss ?? 0) * sanityFactor,
+      radio, blackout: energy === 0 }) : 0;
   const consumptionMultiplier = () => sanityEnabled ? fastestHour / hourDuration(clock, sanity) : 1;
 
   function segment(now, until, input, observation, gates = input.gates, { peaceful = false } = {}) {
@@ -149,6 +156,7 @@ function createResources({ night: defaults, sanity: sanityRules, power }, night 
 
   return {
     segment,
+    sanityChange,
     applyEvent,
     radioAvailable,
     flashlightAvailable,

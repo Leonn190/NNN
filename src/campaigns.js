@@ -66,6 +66,14 @@ function createCampaignStore(storage = localStorage, totalNights = 9) {
     return { closed, slot: { ...slot } };
   }
 
+  function setNight(id, night) {
+    const slot = get(id);
+    if (!slot || !Number.isInteger(night) || night < 1 || night > totalNights) return null;
+    slot.completed = night - 1;
+    save();
+    return { ...slot };
+  }
+
   function remove(id) {
     const slot = get(id);
     if (!slot) return null;
@@ -89,9 +97,10 @@ function createCampaignStore(storage = localStorage, totalNights = 9) {
 
   return { all, get: id => { const slot = get(id); return slot ? { ...slot } : null; },
     eviction: () => { const slot = eviction(); return slot ? { ...slot } : null; },
-    create, advance, remove, stars: () => stars,
+    create, advance, setNight, remove, stars: () => stars,
     customRecord: () => customRecord, recordCustomPoints,
     awardCampaign: remaining => award(1 | (remaining > 0 ? 2 : 0)),
+    awardFirstStar: () => award(1),
     awardMaxNight: () => award(4) };
 }
 

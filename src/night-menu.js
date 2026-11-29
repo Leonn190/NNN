@@ -36,6 +36,8 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
   const previewSound = $('#extras-jumpscare-sound');
   const maxButton = $('#custom-max');
   const debugButton = $('#custom-debug');
+  const powerScarceButton = $('#custom-power-scarce');
+  const sanityScarceButton = $('#custom-sanity-scarce');
   const scoreDisplay = $('#custom-score');
   const recordDisplay = $('#custom-record');
   const fields = $('#custom-levels');
@@ -53,6 +55,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
   let previewRequest;
   let previewObjectUrl;
   let debug = false;
+  let powerScarce = false, sanityScarce = false;
   let presetStep = 0;
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
@@ -100,13 +103,16 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     levelDisplays.set(id, levelDisplay);
   }
 
-  const totalPossiblePoints = max * inputs.size;
-  const selectedPoints = () => [...inputs.values()].reduce((total, input) => total + Number(input.value), 0);
+  const totalPossiblePoints = max * inputs.size + 2;
+  const selectedPoints = () => [...inputs.values()].reduce((total, input) => total + Number(input.value), 0)
+    + Number(powerScarce) + Number(sanityScarce);
   function updateMaxButton() {
     inputs.forEach((input, id) => {
       levelDisplays.get(id).value = Number(input.value) === max ? 'MAX' : input.value;
     });
-    const allMax = [...inputs.values()].every(input => Number(input.value) === max);
+    powerScarceButton.setAttribute('aria-pressed', String(powerScarce));
+    sanityScarceButton.setAttribute('aria-pressed', String(sanityScarce));
+    const allMax = [...inputs.values()].every(input => Number(input.value) === max) && powerScarce && sanityScarce;
     maxButton.setAttribute('aria-pressed', String(allMax));
     maxButton.textContent = ['TODAS NÍVEL 5', 'MAX NIGHT', 'ZERAR TODAS'][presetStep];
     scoreDisplay.textContent = `PONTOS: ${debug ? 0 : selectedPoints()}/${totalPossiblePoints}`
@@ -117,6 +123,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
 
   function renderStars() {
     const bits = store.stars();
+    customButton.hidden = extrasButton.hidden = !(bits & 1);
     starsDisplay.hidden = bits === 0;
     starsDisplay.querySelectorAll('[data-star]').forEach(star => {
       star.hidden = !(bits & Number(star.dataset.star));
@@ -329,6 +336,20 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     return result;
   }
 
+  function playCustom(levels, { powerScarce = false, sanityScarce = false, debug = false } = {}) {
+    if (!(store.stars() & 1)) return;
+    const customMax = Object.values(levels).every(level => level === max) && powerScarce && sanityScarce;
+    const points = Object.values(levels).reduce((sum, level) => sum + level, 0) + Number(powerScarce) + Number(sanityScarce);
+    play({ label: customMax ? 'NOITE 10 (MAX NIGHT)' : 'CUSTOM NIGHT', levels,
+      rules: { ...defaults, powerScarce, sanityScarce }, debug, customMax,
+      customPoints: debug ? 0 : points });
+  }
+
+  function playMaxNight() {
+    playCustom(Object.fromEntries([...inputs.keys()].map(id => [id, max])),
+      { powerScarce: true, sanityScarce: true });
+  }
+
   function recordCustomWin(shift) {
     if (!shift || shift.debug) return;
     store.recordCustomPoints(shift.customPoints ?? 0);
@@ -387,17 +408,27 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     if (slot) playCampaign(slot.completed + 1, {}, slot.id);
   }));
   customButton.addEventListener('click', () => {
+    if (!(store.stars() & 1)) return;
     updateMaxButton();
     showSubmenu('custom', fields.querySelector('button'));
   });
-  extrasButton.addEventListener('click', () => showSubmenu('extras', $('#extras-list button')));
+  extrasButton.addEventListener('click', () => {
+    if (store.stars() & 1) showSubmenu('extras', $('#extras-list button'));
+  });
   $('#close-custom').addEventListener('click', () => showSubmenu(null, customButton));
   $('#close-extras').addEventListener('click', () => showSubmenu(null, extrasButton));
   maxButton.addEventListener('click', () => {
     const target = [5, max, 0][presetStep];
     inputs.forEach(select => { select.value = String(target); });
+    powerScarce = sanityScarce = target === max;
     presetStep = (presetStep + 1) % 3;
     updateMaxButton();
+  });
+  powerScarceButton.addEventListener('click', () => {
+    powerScarce = !powerScarce; presetStep = 0; updateMaxButton();
+  });
+  sanityScarceButton.addEventListener('click', () => {
+    sanityScarce = !sanityScarce; presetStep = 0; updateMaxButton();
   });
   debugButton.addEventListener('click', () => {
     debug = !debug;
@@ -408,9 +439,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
   $('#custom-form').addEventListener('submit', event => {
     event.preventDefault();
     const levels = Object.fromEntries([...inputs].map(([id, select]) => [id, Number(select.value)]));
-    const customMax = Object.values(levels).every(level => level === max);
-    play({ label: 'CUSTOM NIGHT', levels, rules: defaults, debug, customMax,
-      customPoints: debug ? 0 : selectedPoints() });
+    playCustom(levels, { powerScarce, sanityScarce, debug });
   });
 
   $('#extras-list').addEventListener('click', event => {
@@ -439,6 +468,37 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     else if (!extrasScreen.hidden) showSubmenu(null, extrasButton);
     else if (tutorialScreen && !tutorialScreen.hidden) showSubmenu(null, tutorialButton);
   });
+  // Hidden menu shortcuts: L + N + 1–9 or C. Never run inside a shift or a submenu.
+  const heldKeys = new Set();
+  document.addEventListener('keydown', event => {
+    if (title.hidden || title.inert || !entry.hidden || title.dataset.submenu || pendingShift
+        || event.ctrlKey || event.altKey || event.metaKey || event.target?.isContentEditable
+        || event.target?.closest?.('input,textarea,select')) return;
+    const key = event.key.toLowerCase();
+    heldKeys.add(key);
+    if (event.repeat || !heldKeys.has('l') || !heldKeys.has('n')) return;
+    const target = [...heldKeys].find(value => /^[1-9c]$/.test(value));
+    if (!target) return;
+    event.preventDefault();
+    heldKeys.clear();
+    if (target === 'c') {
+      if (window.confirm('Desbloquear Custom Night e Extras, registrando a primeira estrela?')) {
+        store.awardFirstStar();
+        renderStars();
+      }
+      return;
+    }
+    const number = Number(target);
+    const primary = store.all()[0];
+    if (!window.confirm('Alterar a Campanha 1 para a Noite ' + number + '? '
+        + (primary ? 'O progresso dessa campanha será alterado.' : 'Uma campanha será criada.')
+        + ' As notas existentes serão preservadas.')) return;
+    const slot = primary ?? store.create().slot;
+    store.setNight(slot.id, number);
+    show();
+  });
+  document.addEventListener('keyup', event => heldKeys.delete(event.key.toLowerCase()));
+  window.addEventListener('blur', () => heldKeys.clear());
   entryButton.disabled = false;
   music.addEventListener('playing', startMusicFade);
   music.addEventListener('waiting', cancelMusicFade);
@@ -447,7 +507,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
   reducedMotion?.addEventListener('change', updateGlitches);
   entryButton.addEventListener('click', enter, { once: true });
 
-  return { show, play, playCampaign, recordWin, recordCustomWin, restartCampaign,
+  return { show, play, playCampaign, playMaxNight, recordWin, recordCustomWin, restartCampaign,
     hasCampaign: id => Boolean(store.get(id)) };
 }
 

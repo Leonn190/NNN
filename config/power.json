@@ -3,7 +3,7 @@
   "computerDrain": 0.025,
   "computerIdleFactor": 0.50,
   "gateDrain": 0.24,
-  "officeGateDrain": 0.34,
+  "officeGateDrain": 0.35,
   "radioDrain": 0.055,
   "flashlightDrain": 0.11,
   "eventDrain": { "electricalFault": 10 },

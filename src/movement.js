@@ -23,10 +23,11 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
   let yandere, surpriseLimit, surprisesUsed, inactivityEnds, surprise;
   let smoresInRoom;
   let gateStaticCamera, gateStaticUntil, zeroSanityDeathAt;
+  let finalInvasionEnabled, finale, padraoExitedAt;
 
   const movementPaused = () => now < movementDelay;
   const gateControlsAvailable = id => maxClosedGates > 0 && !electrical.failed()
-    && canControlGate(id, undefined, resources.snapshot(now).blackout);
+    && !resources.snapshot(now).blackout && canControlGate(id, undefined, false);
   const officeLightAvailable = () => !gates.closed.has(officeGate) && !actors.some(actor => actor.position === office);
   const corridorLit = () => input.corridorLight && resources.flashlightAvailable(now) && officeLightAvailable();
   function defended(actor, reason) {
@@ -118,6 +119,9 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     gateStaticCamera = undefined;
     gateStaticUntil = 0;
     zeroSanityDeathAt = Infinity;
+    finalInvasionEnabled = Boolean(rules.finalInvasion);
+    finale = null;
+    padraoExitedAt = -Infinity;
     outcome = null;
     stopped = false;
     closetAttack = null;
@@ -354,7 +358,10 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     }
     recover(actor, intervalFactor);
     actor.retreat = kind;
-    if (to !== undefined) emit('move', { actor, from, to, retreat: kind });
+    if (to !== undefined) {
+      if (actor.key === 'padrao' && from === office && to !== office) padraoExitedAt = now;
+      emit('move', { actor, from, to, retreat: kind });
+    }
   }
 
   function reachCheckpoint(actor, from) {
@@ -686,6 +693,67 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     emit(result, source);
   }
 
+  // The final campaign scene is a separate, non-lethal state, not a normal AI attack.
+  function completeClock() {
+    if (!finalInvasionEnabled) { finish('win'); return; }
+    if (finale) return;
+    const padrao = actors.find(actor => actor.key === 'padrao');
+    if (!padrao) { finish('win'); return; }
+    const existing = padrao.position === office;
+    const status = existing ? threats.invasionStatus(padrao, now) : null;
+    const departAt = existing ? now + (status?.retreat ? status.remaining : config.threats.attack.stay) : Infinity;
+    finale = { phase: 'waiting', padrao, departAt,
+      invadeAt: existing ? Infinity : Math.max(now, padraoExitedAt + 5) };
+    for (const actor of actors) {
+      actor.pending = null;
+      actor.approach = null;
+      actor.due = Infinity;
+      effects.consumeAudio(actor);
+    }
+    shadow.stop();
+    hallucinations.stop();
+    closetAttack = null;
+    surprise = null;
+    watchedCamera = watchedSince = cameraScareEnds = cameraScareCause = cameraScareSabotage = undefined;
+    gateStaticCamera = undefined;
+    gateStaticUntil = 0;
+    flashUntil = 0;
+    emit('campaignFinale');
+  }
+
+  function advanceFinale(until, nextInput, action) {
+    now = Math.max(now, until);
+    const current = typeof nextInput === 'function' ? nextInput() : nextInput;
+    if (current) input = { ...current };
+    const { padrao } = finale;
+    if (finale.phase === 'waiting' && now >= finale.departAt) {
+      // Preserve the remaining protected stay, then give the player five seconds of peace.
+      const from = padrao.position;
+      padrao.position = padrao.rule.start;
+      padrao.previous = from;
+      padraoExitedAt = now;
+      finale.invadeAt = padraoExitedAt + 5;
+      finale.departAt = Infinity;
+      emit('move', { actor: padrao, from, to: padrao.position, retreat: 'finale' });
+    }
+    // If the player was already hiding, wait for a return to the office before the last invasion.
+    if (finale.phase === 'waiting' && now >= finale.invadeAt && !input.closet && input.view !== null) {
+      const from = padrao.position;
+      padrao.position = office;
+      padrao.previous = from;
+      padrao.visibleAt = now;
+      finale.phase = 'invaded';
+      emit('move', { actor: padrao, from, to: office });
+      emit('invasion', padrao);
+    }
+    if (finale.phase === 'invaded' && action?.type === 'closetEnter') finale.phase = 'entering';
+    if (finale.phase === 'entering' && action?.type === 'closetEntered') finish('win');
+    // Keep normal navigation controls responsive; no AI, energy or sanity progression.
+    if (action?.type === 'gate' && gateControlsAvailable(action.id)) return gates.toggle(action.id, action.source, resources.snapshot(now).blackout);
+    if (action?.type === 'computerPower' && !resources.snapshot(now).blackout) resources.toggleComputer();
+    return false;
+  }
+
   function syncZeroSanity() {
     const { zeroSanityAt } = resources.snapshot(now);
     if (!Number.isFinite(zeroSanityAt)) return;
@@ -875,7 +943,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
       const { end, won } = resources.segment(now, Math.min(until, movementDelay), input, {}, gates.closed, { peaceful: true });
       effects.integrate(end - now, noiseInput(input.radio && resources.radioAvailable(now), resources.computerOn()));
       now = end;
-      if (won) finish('win');
+      if (won) completeClock();
       return;
     }
     const computerOn = resources.computerOn();
@@ -916,12 +984,13 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
         emit('padraoAttackWarning');
       }
     }
-    if (won) finish('win');
+    if (won) completeClock();
   }
 
   function advance(until, nextInput, action, { hallucinationsAudible = true } = {}) {
     if (outcome || stopped) return;
     until = frameUntil = Math.max(now, until);
+    if (finale) return advanceFinale(until, nextInput, action);
     while (now < until) {
       syncZeroSanity();
       let due = Math.min(until, movementDelay);
@@ -953,9 +1022,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
           const lit = resources.flashlightAvailable(now);
           const observation = observeSanity(resources.computerOn(), lit && input.corridorLight,
             lit && input.clownLight, camera);
-          const rate = window.NathGame.sanityRate(config.sanity, {
-            ...observation, radio: input.radio && frame.radioAvailable, blackout: frame.blackout
-          });
+          const rate = resources.sanityChange(observation, input.radio && frame.radioAvailable);
           if (rate < 0) {
             due = Math.min(due, now + (frame.sanity - surpriseRules.sanityThreshold) / -rate + 1e-6);
           }
@@ -966,6 +1033,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
       // A modifier or a power boundary can leave work due at this instant.
       // Resolve it without integrating backward or skipping intervening events.
       integrate(Math.max(now, due), cameraScareEnds === undefined && camerasAvailable() ? camera : undefined);
+      if (finale) return advanceFinale(until, nextInput, action);
       // Resolve elapsed closet time before accepting a light or door action at this instant.
       if (!outcome) resolveClosetVent();
       if (outcome) return;
@@ -1255,7 +1323,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     const lightAvailable = resources.flashlightAvailable(now);
     const observation = observeSanity(computerOn, lightAvailable && input.corridorLight, lightAvailable && input.clownLight, observeCamera());
     const frame = resources.snapshot(now, input, observation, gates.closed);
-    if (movementPaused()) {
+    if (movementPaused() || finale) {
       frame.energyLossPerSecond = 0;
       frame.sanityLossPerSecond = 0;
     }
@@ -1288,7 +1356,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
         room: invaders.filter(actor => now >= actor.visibleAt).map(actor => actor.rule.artId),
         // Smores has his own room audio; only real animatronic invaders use the invasion loop.
         invasionActive: invaders.length > 0,
-        imminentAttack: actors.some(actor => actor.approach?.phase !== 'invasion'
+        imminentAttack: !finale && actors.some(actor => actor.approach?.phase !== 'invasion'
           && actor.approach?.progress > movement.attack.bar.advancedProgress
           && (actor.approach.objective !== 'corridor' || actor.approach.seenNear)),
         flash: now < flashUntil,
@@ -1298,7 +1366,8 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
       };
     },
     snapshot: ({ hud = false } = {}) => ({ now, outcome, ...(hud ? hudSnapshot() : resources.snapshot(now)),
-      observingCamera: Boolean(!input.cameraObservationBlocked && observeCamera()),
+      finale: finale?.phase ?? null,
+      observingCamera: Boolean(!finale && !input.cameraObservationBlocked && observeCamera()),
       shadow: shadow.snapshot(), ...threats.snapshot(), closetVent: closetAttack?.phase ?? null,
       electricalFault: electrical.failed(),
       audio: effects.audioStatus(now), static: effects.staticActive(now), hallucination: hallucinations.visual(now) })

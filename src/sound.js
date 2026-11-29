@@ -266,6 +266,24 @@ class SoundEngine {
     this.lastSampleVoice.set(file, audio);
     audio.play().catch(() => {});
   }
+  playCompletionChimes(onFinish) {
+    const audio = this.samples.get(sampleFiles.chimes);
+    if (!audio) { onFinish(); return; }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      audio.removeEventListener('ended', finish);
+      audio.removeEventListener('error', finish);
+      onFinish();
+    };
+    audio.loop = false;
+    audio.volume = scaleVolume(.45);
+    audio.currentTime = 0;
+    audio.addEventListener('ended', finish, { once: true });
+    audio.addEventListener('error', finish, { once: true });
+    audio.play().catch(finish);
+  }
   playPannedSample(name, volume, pan, polyphony = 1) {
     this.markCritical();
     const context = this.context;

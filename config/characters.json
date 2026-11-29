@@ -201,7 +201,7 @@
     ],
     "interval": 29,
     "reaction": [2.4, 1.8],
-    "targetBonus": [12, 20],
+    "targetBonus": [15, 25],
     "audioModifier": 35,
     "initialStationaryAttempts": 1,
     "initialIntervalReduction": 10

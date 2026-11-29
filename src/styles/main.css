@@ -90,6 +90,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
 .custom-actions button:hover,.extras-grid button:hover,.custom-actions button:focus-visible,.extras-grid button:focus-visible{border-color:#ffe8f6;background:rgba(88,44,72,.88)}
 #custom-max[aria-pressed="true"]{border-color:#ffe0a1;color:#ffe0a1}
 #custom-debug[aria-pressed="true"]{border-color:#b8e0db;color:#d0fff6}
+.custom-modifiers button[aria-pressed="true"]{border-color:#ffe0a1;color:#ffe0a1;background:#503242}
+.custom-modifiers button[aria-pressed="true"]::before{content:"✓ "}
+.custom-modifiers button[aria-pressed="false"]::before{content:"○ "}
+.custom-modifiers{margin-top:clamp(5px,1cqh,10px)}
 .extras-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,1cqh,10px)}
 .extras-grid button{text-align:left;min-width:0}
 .extras-preview{position:absolute;z-index:8;inset:0;background:#08070d url("../../public/images/office/states/open-dark.webp") center / auto 100% no-repeat;outline:none}
@@ -941,3 +945,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 
 .perf-overlay{position:absolute;z-index:40;right:10px;bottom:10px;max-width:calc(100% - 20px);padding:6px 8px;color:#e5e9ee;background:#111d;font:11px/1.35 var(--mono);pointer-events:none;white-space:pre-wrap}
+
+/* Final campaign transition: pink during the chimes, then fade to black. */
+.game[data-campaign-ending]::after{content:"";position:absolute;inset:0;z-index:90;pointer-events:none;background:#000}
+.game[data-campaign-ending="pink"]::after{background:#f5a5d1;animation:campaign-pink 2.6s ease-in forwards}
+.game[data-campaign-ending="black"]::after{animation:campaign-black .7s ease-in-out forwards}
+@keyframes campaign-pink{from{opacity:0}to{opacity:1}}
+@keyframes campaign-black{from{background:#f5a5d1}to{background:#000}}
