@@ -263,8 +263,8 @@
     "residualSeconds": { "default": 2.5, "padrao": 3.5 }
   },
   "difficulty": {
-    "maxIntervalReduction": 0.54,
-    "padraoMaxIntervalReduction": 0.58,
+    "maxIntervalReduction": 0.55,
+    "padraoMaxIntervalReduction": 0.60,
     "maxReactionReduction": 0.2
   }
 }

@@ -28,7 +28,7 @@ function createShadow(rules, difficulty, cameras, random) {
       if (phase === 'found') clear();
       return;
     }
-    if (!difficulty || phase !== 'inactive' || blackout || sanity >= difficulty.sanityLimit) return;
+    if (!difficulty || phase !== 'inactive' || blackout || sanity <= 0 || sanity >= difficulty.sanityLimit) return;
     const chance = Math.min(100, difficulty.chance + (difficulty.sanityLimit - sanity) * rules.chancePerSanityPoint);
     if (random() * 100 >= chance) return;
     camera = cameras[Math.floor(random() * cameras.length)];

@@ -176,7 +176,7 @@
     }
   },
   "specialVoices": {
-    "minGapSeconds": 1.5,
+    "minGapSeconds": 1,
     "campaignNights": [
       5,
       6,

@@ -1192,7 +1192,10 @@ function playCameraAudio() {
 
 function clockDisplay(progress) {
   // A startHour of 12 represents midnight in the shift configuration.
-  const elapsed = state.shift.rules.startHour - 12 + 24 + progress;
+  const rules = state.shift.rules;
+  // The final 20-second extension is displayed as 6:00, not a seventh hour.
+  const displayProgress = rules.finalSeconds ? Math.min(progress, rules.hoursToWin) : progress;
+  const elapsed = rules.startHour - 12 + 24 + displayProgress;
   const minuteOfDay = Math.floor(elapsed * 60 + 1e-10) % (24 * 60);
   return { hour: Math.floor(minuteOfDay / 60) % 12 || 12, period: minuteOfDay < 12 * 60 ? 'AM' : 'PM',
     minutes: String(minuteOfDay % 60).padStart(2, '0') };

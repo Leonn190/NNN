@@ -199,9 +199,9 @@
       "CAM10",
       "CAM11"
     ],
-    "interval": 30,
+    "interval": 29,
     "reaction": [2.4, 1.8],
-    "targetBonus": [10, 18],
+    "targetBonus": [12, 20],
     "audioModifier": 35,
     "initialStationaryAttempts": 1,
     "initialIntervalReduction": 10

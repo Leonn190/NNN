@@ -246,14 +246,14 @@ window.NathGame.localConfig = {
         "CAM10",
         "CAM11"
       ],
-      "interval": 30,
+      "interval": 29,
       "reaction": [
         2.4,
         1.8
       ],
       "targetBonus": [
-        10,
-        18
+        12,
+        20
       ],
       "audioModifier": 35,
       "initialStationaryAttempts": 1,
@@ -554,7 +554,7 @@ window.NathGame.localConfig = {
       }
     },
     "specialVoices": {
-      "minGapSeconds": 1.5,
+      "minGapSeconds": 1,
       "campaignNights": [
         5,
         6,
@@ -1464,8 +1464,8 @@ window.NathGame.localConfig = {
       }
     },
     "difficulty": {
-      "maxIntervalReduction": 0.54,
-      "padraoMaxIntervalReduction": 0.58,
+      "maxIntervalReduction": 0.55,
+      "padraoMaxIntervalReduction": 0.6,
       "maxReactionReduction": 0.2
     }
   },
@@ -1492,7 +1492,7 @@ window.NathGame.localConfig = {
       {
         "movementDelay": 52,
         "maxClosedGates": 0,
-        "secondsPerHour": 50,
+        "secondsPerHour": 60,
         "hoursToWin": 6,
         "powerEnabled": false,
         "sanityEnabled": false,
@@ -1510,7 +1510,7 @@ window.NathGame.localConfig = {
       {
         "movementDelay": 48,
         "maxClosedGates": 1,
-        "secondsPerHour": 55,
+        "secondsPerHour": 60,
         "hoursToWin": 6,
         "powerEnabled": true,
         "sanityEnabled": false,
@@ -1634,19 +1634,20 @@ window.NathGame.localConfig = {
         }
       },
       {
-        "movementDelay": 30,
+        "movementDelay": 28,
         "maxClosedGates": 8,
         "secondsPerHour": 60,
-        "hoursToWin": 7,
+        "hoursToWin": 6,
+        "finalSeconds": 20,
         "powerEnabled": true,
         "sanityEnabled": true,
         "levels": {
-          "gotica": 7,
-          "yandere": 7,
+          "gotica": 8,
+          "yandere": 8,
           "palhaca": 6,
           "padrao": 11,
-          "gatinha": 7,
-          "maid": 7,
+          "gatinha": 8,
+          "maid": 8,
           "smores": 3,
           "shadow": 11
         }
@@ -1738,7 +1739,11 @@ window.NathGame.localConfig = {
       "chance": 11,
       "searchSeconds": 10
     },
-    "chancePerSanityPoint": 0.95,
+    "chancePerSanityPoint": 0.88,
+    "zeroSanityDeathSeconds": {
+      "min": 14,
+      "max": 20
+    },
     "manifestSeconds": 1.15,
     "foundSeconds": 0.65,
     "jumpscareMs": 980,

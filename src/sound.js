@@ -74,7 +74,7 @@ class SoundEngine {
     const state = this.specialVoices, rule = this.specialVoiceRules?.[name];
     if (!this.active || !state?.enabled || !rule) return false;
     const now = performance.now();
-    if (now - state.lastPlayedAt < (this.specialVoiceRules.minGapSeconds ?? 1.5) * 1000) return false;
+    if (now - state.lastPlayedAt < (this.specialVoiceRules.minGapSeconds ?? 1) * 1000) return false;
     const available = (rule.files ?? [rule.file]).filter(file => !state.used.has(file));
     if (!available.length || (chance < 1 && Math.random() >= chance)) return false;
     const file = available[Math.floor(Math.random() * available.length)];

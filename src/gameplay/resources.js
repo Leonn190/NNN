@@ -56,8 +56,11 @@ function firstTime(low, high, reached) {
 function createResources({ night: defaults, sanity: sanityRules, power }, night = defaults, onBlackout = () => {}) {
   const { hoursToWin, powerEnabled, sanityEnabled, secondsPerHour } = night;
   const fastestHour = secondsPerHour ?? night.clock.fastSecondsPerHour;
+  const targetHours = hoursToWin + (night.finalSeconds ?? 0) / fastestHour;
   const clock = { ...night.clock, fastSecondsPerHour: fastestHour };
   let sanity = sanityEnabled ? clampPercent(sanityRules.initial) : 100;
+  // Reaching zero is terminal; recovery cannot cancel the death countdown.
+  let zeroSanityAt = sanityEnabled && sanity === 0 ? 0 : Infinity;
   let energy = powerEnabled ? clampPercent(power.initial) : 100;
   let computerOn = energy > 0;
   let blackoutAt = energy === 0 ? 0 : Infinity;
@@ -77,7 +80,10 @@ function createResources({ night: defaults, sanity: sanityRules, power }, night 
   }
 
   function applyEvent(event, now, { loseSanity = true } = {}) {
-    if (sanityEnabled && loseSanity) sanity = clampPercent(sanity - (sanityRules.eventLoss[event] ?? 0));
+    if (sanityEnabled && loseSanity) {
+      sanity = clampPercent(sanity - (sanityRules.eventLoss[event] ?? 0));
+      if (sanity === 0 && zeroSanityAt === Infinity) zeroSanityAt = now;
+    }
     drainEnergy(power.eventDrain[event] ?? 0, now);
   }
 
@@ -87,16 +93,17 @@ function createResources({ night: defaults, sanity: sanityRules, power }, night 
     ? computerDrain(input) + gates.size * power.gateDrain
       + (gates.has(OFFICE.gate) ? power.officeGateDrain - power.gateDrain : 0)
       + (radio ? power.radioDrain : 0) + (input.flashlight ? power.flashlightDrain : 0) : 0;
-  const sanityChange = (observation, radio) => sanityEnabled
+  const sanityChange = (observation, radio) => sanityEnabled && zeroSanityAt === Infinity
     ? sanityRate(sanityRules, { ...observation, radio, blackout: energy === 0 }) : 0;
   const consumptionMultiplier = () => sanityEnabled ? fastestHour / hourDuration(clock, sanity) : 1;
 
-  function segment(now, until, input, observation, gates = input.gates) {
+  function segment(now, until, input, observation, gates = input.gates, { peaceful = false } = {}) {
     const radioUntil = blackoutAt + power.radioGraceSeconds;
     const flashlightUntil = blackoutAt + power.flashlightGraceSeconds;
     const radio = input.radio && radioAvailable(now);
-    const drain = energyDrain(input, gates, radio);
-    const rate = sanityChange(observation, radio);
+    const drain = peaceful ? 0 : energyDrain(input, gates, radio);
+    const rate = peaceful ? 0 : sanityChange(observation, radio);
+    const zeroBoundary = rate < 0 && sanity > 0 ? now + sanity / -rate : Infinity;
     const progress = seconds => energy === 0 ? 0 : sanityEnabled ? clockProgress(clock, sanity, rate, seconds)
       : seconds / fastestHour;
     const drainPerSecond = drain * consumptionMultiplier();
@@ -105,7 +112,7 @@ function createResources({ night: defaults, sanity: sanityRules, power }, night 
       ? drain * fastestHour * clockProgress(clock, sanity, rate, seconds, false)
       : drainPerSecond * seconds;
     const limit = Math.min(until, radioUntil > now ? radioUntil : Infinity,
-      flashlightUntil > now ? flashlightUntil : Infinity);
+      flashlightUntil > now ? flashlightUntil : Infinity, zeroBoundary);
     const available = limit - now;
     let powerEnds = Infinity;
     if (drain > 0 && spent(available) >= energy) {
@@ -117,7 +124,7 @@ function createResources({ night: defaults, sanity: sanityRules, power }, night 
     }
     const endLimit = Math.min(limit, powerEnds);
     const duration = endLimit - now;
-    const remaining = hoursToWin - hours;
+    const remaining = targetHours - hours;
     let dt = duration;
     let won = false;
     const zeroAt = rate === 0 ? Infinity : -sanity / rate;
@@ -131,8 +138,11 @@ function createResources({ night: defaults, sanity: sanityRules, power }, night 
     const end = dt === duration ? endLimit : now + dt;
     const consumed = end >= powerEnds ? energy : spent(dt);
     hours += progress(dt);
-    if (won) hours = Math.max(hours, hoursToWin);
-    if (sanityEnabled) sanity = clampPercent(sanity + rate * dt);
+    if (won) hours = Math.max(hours, targetHours);
+    if (sanityEnabled) {
+      sanity = end >= zeroBoundary ? 0 : clampPercent(sanity + rate * dt);
+      if (sanity === 0 && zeroSanityAt === Infinity) zeroSanityAt = end;
+    }
     drainEnergy(consumed, end);
     return { end, radio, won };
   }
@@ -147,7 +157,7 @@ function createResources({ night: defaults, sanity: sanityRules, power }, night 
     toggleComputer() { if (energy > 0) computerOn = !computerOn; },
     snapshot(now, input, observation, gates = input?.gates) {
       const radio = radioAvailable(now);
-      const frame = { sanity, energy, hours, computerOn, blackout: energy === 0,
+      const frame = { sanity, energy, hours, zeroSanityAt, computerOn, blackout: energy === 0,
         radioAvailable: radio, flashlightAvailable: flashlightAvailable(now) };
       if (input) {
         const radioActive = input.radio && radio;

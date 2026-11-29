@@ -22,7 +22,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
   let hunters, favored, penalized;
   let yandere, surpriseLimit, surprisesUsed, inactivityEnds, surprise;
   let smoresInRoom;
-  let gateStaticCamera, gateStaticUntil;
+  let gateStaticCamera, gateStaticUntil, zeroSanityDeathAt;
 
   const movementPaused = () => now < movementDelay;
   const gateControlsAvailable = id => maxClosedGates > 0 && !electrical.failed()
@@ -117,6 +117,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     now = frameUntil = 0;
     gateStaticCamera = undefined;
     gateStaticUntil = 0;
+    zeroSanityDeathAt = Infinity;
     outcome = null;
     stopped = false;
     closetAttack = null;
@@ -685,6 +686,16 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     emit(result, source);
   }
 
+  function syncZeroSanity() {
+    const { zeroSanityAt } = resources.snapshot(now);
+    if (!Number.isFinite(zeroSanityAt)) return;
+    shadow.stop();
+    if (zeroSanityDeathAt === Infinity && !threats.snapshot().clownFinale) {
+      const { min, max } = config.shadow.zeroSanityDeathSeconds ?? { min: 14, max: 20 };
+      zeroSanityDeathAt = zeroSanityAt + uniform(random, [min, max]);
+    }
+  }
+
   function settle(action) {
     const { computerOn, radioAvailable, flashlightAvailable } = resources.snapshot(now);
     if (action?.type === 'closetEnter' && closetAttack?.phase === 'compromised') {
@@ -787,9 +798,18 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     }
     if (occupants(office).length) resolveThreats();
     if (outcome) return;
+    if (corridorLit()) {
+      for (const actor of occupants(front)) {
+        if (actor.approach?.objective === 'corridor') actor.approach.seenNear = true;
+      }
+    }
+    syncZeroSanity();
     const available = camerasAvailable();
     const shadowBefore = shadow.snapshot().phase;
-    if (shadow.update(now, available && watchingCamera() && cameraScareEnds === undefined && input.findShadow !== false ? input.camera : null,
+    const zeroSanity = Number.isFinite(resources.snapshot(now).zeroSanityAt);
+    if (zeroSanity) {
+      if (!threats.snapshot().clownFinale && now >= zeroSanityDeathAt) finish('loss', 'shadow');
+    } else if (shadow.update(now, available && watchingCamera() && cameraScareEnds === undefined && input.findShadow !== false ? input.camera : null,
       resources.snapshot(now).blackout)) {
       finish('loss', 'shadow');
     }
@@ -852,9 +872,10 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
 
   function integrate(until, camera) {
     if (movementPaused()) {
-      const end = Math.min(until, movementDelay);
+      const { end, won } = resources.segment(now, Math.min(until, movementDelay), input, {}, gates.closed, { peaceful: true });
       effects.integrate(end - now, noiseInput(input.radio && resources.radioAvailable(now), resources.computerOn()));
       now = end;
+      if (won) finish('win');
       return;
     }
     const computerOn = resources.computerOn();
@@ -902,6 +923,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     if (outcome || stopped) return;
     until = frameUntil = Math.max(now, until);
     while (now < until) {
+      syncZeroSanity();
       let due = Math.min(until, movementDelay);
       if (!movementPaused()) {
         const radio = input.radio && resources.radioAvailable(now);
@@ -909,6 +931,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
         due = Math.min(until, effects.audioDeadline(now), shadow.nextDeadline(), effects.staticDeadline(now), surpriseDeadline(),
           threats.nextDeadline(now, radio, resources.flashlightAvailable(now) && input.clownLight), smores.nextDeadline(now, radio));
         due = Math.min(due, pendingClosetAt);
+        if (!threats.snapshot().clownFinale) due = Math.min(due, zeroSanityDeathAt);
         for (const actor of actors) {
           due = Math.min(due, actor.pending?.expires ?? moveDue(actor));
           due = Math.min(due, approach.nextDeadline(actor, now));
@@ -1266,7 +1289,8 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
         // Smores has his own room audio; only real animatronic invaders use the invasion loop.
         invasionActive: invaders.length > 0,
         imminentAttack: actors.some(actor => actor.approach?.phase !== 'invasion'
-          && actor.approach?.progress > movement.attack.bar.advancedProgress),
+          && actor.approach?.progress > movement.attack.bar.advancedProgress
+          && (actor.approach.objective !== 'corridor' || actor.approach.seenNear)),
         flash: now < flashUntil,
         doorway: occupants(left)[0]?.rule.artId ?? null,
         front: occupants(front).map(actor => actor.rule.artId),

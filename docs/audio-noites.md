@@ -44,7 +44,7 @@ Verificação adicional: `node --test tests/event-audio.cjs tests/night-audio.cj
 
 ## Medo dinâmico (26/11/2026)
 
-`config/effects.json`, bloco `fear`, configura os três estados. A simulação informa invasão convencional, barra real estritamente acima do estágio configurado e eventos pontuais de recuperação. A posição avançada continua irreversível, mas não mantém Medo2 quando a barra regride a 55% ou menos. O aviso da Padrão continua em 85%.
+`config/effects.json`, bloco `fear`, configura os três estados. A simulação informa invasão convencional, barra real estritamente acima do estágio configurado e eventos pontuais de recuperação. Ataques pelo corredor só habilitam Medo2 após o jogador iluminar a personagem na posição avançada durante esse ataque. A posição avançada continua irreversível, mas não mantém Medo2 quando a barra regride a 55% ou menos. O aviso da Padrão continua em 85%.
 
 | Arquivo | Duração PCM decodificada | RMS médio / pico (dBFS) | Volume | Entrada / saída |
 | --- | ---: | ---: | ---: | ---: |
