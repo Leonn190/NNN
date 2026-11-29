@@ -107,6 +107,7 @@ function createNotesUI(system, { openCameras, windowManager = createDesktopWindo
     history.push(next);
     historyIndex = history.length - 1;
     search.value = '';
+    if (next.kind === 'file') system.markRead(next.file.uid_unico);
     render();
   }
 
@@ -133,22 +134,24 @@ function createNotesUI(system, { openCameras, windowManager = createDesktopWindo
     else if (current.kind === 'folders') navigate({ kind: 'root' });
   }
 
-  function entry(symbol, name, type, details, callback) {
+  function entry(symbol, name, type, details, callback, unread = false) {
     const button = node('button', 'file-explorer-item');
     button.type = 'button';
     button.title = name;
     button.append(icon(symbol, 'file-explorer-icon'));
     const label = node('span', 'file-explorer-name');
     label.textContent = name;
+    if (unread) { label.append(node('span', 'note-unread-dot')); button.setAttribute('aria-label', name + ' · nova nota'); }
     button.append(label, node('span', 'file-explorer-type', type), node('span', 'file-explorer-detail', details || ''));
     button.addEventListener('click', callback);
     return button;
   }
 
-  function sidebarButton(symbol, name, next, active) {
+  function sidebarButton(symbol, name, next, active, unread = false) {
     const button = node('button', 'file-explorer-sidebar-link');
     button.type = 'button';
     button.append(icon(symbol), node('span', '', name));
+    if (unread) { button.append(node('span', 'note-unread-dot')); button.setAttribute('aria-label', name + ' · novas notas'); }
     if (active) button.setAttribute('aria-current', 'page');
     button.addEventListener('click', () => navigate(next));
     explorerSidebar.append(button);
@@ -158,11 +161,12 @@ function createNotesUI(system, { openCameras, windowManager = createDesktopWindo
     const current = view();
     explorerSidebar.replaceChildren(node('div', 'file-explorer-sidebar-title', 'Acesso rápido'));
     sidebarButton('pc', 'Este computador', { kind: 'root' }, current.kind === 'root');
-    sidebarButton('folder', 'Notas', { kind: 'folders' }, current.kind === 'folders');
+    const unread = system.unreadFiles();
+    sidebarButton('folder', 'Notas', { kind: 'folders' }, current.kind === 'folders', unread.length > 0);
     explorerSidebar.append(node('div', 'file-explorer-sidebar-title', 'Pastas'));
     for (const folder of system.folders) {
       sidebarButton('folder', folder, { kind: 'folder', folder },
-        (current.kind === 'folder' || current.kind === 'file') && current.folder === folder);
+        (current.kind === 'folder' || current.kind === 'file') && current.folder === folder, unread.some(file => file.pasta === folder));
     }
   }
 
@@ -181,6 +185,7 @@ function createNotesUI(system, { openCameras, windowManager = createDesktopWindo
     const term = normalized(search.value.trim());
     const matches = (...values) => !term || values.some(value => normalized(value || '').includes(term));
     let count = 0;
+    const unread = system.unreadFiles();
 
     if (current.kind === 'file') {
       const file = current.file;
@@ -205,7 +210,7 @@ function createNotesUI(system, { openCameras, windowManager = createDesktopWindo
       }
       explorerContent.append(node('div', 'file-explorer-heading', 'Pastas'));
       if (matches('Notas', 'Pasta de arquivos')) {
-        explorerContent.append(entry('folder', 'Notas', 'Pasta de arquivos', '', () => navigate({ kind: 'folders' })));
+        explorerContent.append(entry('folder', 'Notas', 'Pasta de arquivos', '', () => navigate({ kind: 'folders' }), unread.length > 0));
         count++;
       }
     } else if (current.kind === 'folders') {
@@ -213,14 +218,14 @@ function createNotesUI(system, { openCameras, windowManager = createDesktopWindo
         if (!matches(folder, 'Pasta de arquivos')) continue;
         const total = system.files().filter(file => file.pasta === folder).length;
         explorerContent.append(entry('folder', folder, 'Pasta de arquivos',
-          total + (total === 1 ? ' arquivo' : ' arquivos'), () => navigate({ kind: 'folder', folder })));
+          total + (total === 1 ? ' arquivo' : ' arquivos'), () => navigate({ kind: 'folder', folder }), unread.some(file => file.pasta === folder)));
         count++;
       }
     } else {
       for (const file of system.files().filter(file => file.pasta === current.folder)) {
         if (!matches(file.nome_visivel, file.tipo, file.autor_nome, file.texto)) continue;
         explorerContent.append(entry('file', file.nome_visivel, 'Documento de texto', file.autor_nome,
-          () => navigate({ kind: 'file', folder: current.folder, file })));
+          () => navigate({ kind: 'file', folder: current.folder, file }), file.lida === false));
         count++;
       }
     }
@@ -386,13 +391,20 @@ function createNotesUI(system, { openCameras, windowManager = createDesktopWindo
       savePersonal();
     }
   });
-  system.subscribe(() => { if (!explorer.hidden) render(); });
+  function updateUnreadIndicators() {
+    const unread = system.unreadFiles().length;
+    for (const id of ['open-file-explorer', 'start-file-explorer', 'taskbar-explorer']) {
+      $(id)?.toggleAttribute('data-unread-notes', unread > 0);
+    }
+  }
+  system.subscribe(() => { updateUnreadIndicators(); if (!explorer.hidden) render(); });
   return { openExplorer, openEditor, hide, render,
     reset() {
       for (const reset of resetWindows) reset();
       history.splice(0, history.length, { kind: 'root' });
       historyIndex = 0;
       search.value = input.value = feedback.textContent = '';
+      updateUnreadIndicators();
       render();
     }
   };

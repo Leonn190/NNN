@@ -86,6 +86,14 @@ function createNotesSystem(catalog) {
   function files() {
     return save.files.map(file => ({ ...file }));
   }
+  // Notes saved before unread tracking existed are treated as already read.
+  function unreadFiles() { return files().filter(file => file.lida === false); }
+  function markRead(uid) {
+    const file = save.files.find(item => item.uid_unico === uid);
+    if (!file || file.lida !== false) return;
+    file.lida = true;
+    persist();
+  }
   function add(content, type, name, event) {
     if (content.id && save.files.some(file => file.id_do_conteudo_ou_id_de_nota_pessoal === content.id)) {
       return null;
@@ -103,6 +111,7 @@ function createNotesSystem(catalog) {
       autor_tipo: type === 'Pessoal' ? 'guarda_atual' : type === REMINDER_TYPE
         ? 'guarda_sobrevivente' : 'guarda_desaparecido',
       texto: content.texto,
+      lida: type === 'Pessoal',
       evento_que_liberou: event
     };
     save.files.push(file);
@@ -180,7 +189,7 @@ function createNotesSystem(catalog) {
   }
 
   return { guards: GUARDS, folders: FOLDERS, files, remaining, counter, activeGuard,
-    completeNight, recordDeath, savePersonal, reset, subscribe, selectCampaign, deleteCampaign,
+    completeNight, recordDeath, savePersonal, reset, subscribe, selectCampaign, deleteCampaign, unreadFiles, markRead,
     deathsByNight: () => ({ ...save.deathsByNight }) };
 }
 

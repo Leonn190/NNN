@@ -139,6 +139,33 @@ const state = {
   shift: null
 };
 let toastTimeout;
+let notesNotificationTimer, notesNotificationShown = false;
+let departureSwapTimer, departureEndTimer;
+let displayedFront = [];
+let displayedSmores = false;
+const departureFlash = $('#office-departure-flash');
+const notesNotification = $('#notes-notification');
+function hideNotesNotification() {
+  clearTimeout(notesNotificationTimer);
+  notesNotification.hidden = true;
+}
+function maybeShowNotesNotification(frame) {
+  if (notesNotificationShown || state.complete || dom.desktop.hidden || !frame.computerOn
+      || frame.blackout || state.monitorTransition || dom.computerScreen.inert) return;
+  notesNotificationShown = true;
+  const count = notesSystem.unreadFiles().length;
+  if (!count) return;
+  $('#notes-notification-text').textContent = count === 1
+    ? 'Você tem uma nova nota salva.' : 'Você tem ' + count + ' novas notas salvas.';
+  notesNotification.hidden = false;
+  notesNotificationTimer = setTimeout(hideNotesNotification, 5200);
+}
+function clearDepartureFlash() {
+  clearTimeout(departureSwapTimer);
+  clearTimeout(departureEndTimer);
+  departureSwapTimer = departureEndTimer = undefined;
+  departureFlash.hidden = true;
+}
 let nextHudUpdate = 0;
 let nextDebugUpdate = 0;
 let nextDesktopUpdate = 0;
@@ -689,8 +716,33 @@ function renderDebugOdds(container, odds, prefix) {
   labels.forEach((label, index) => setText(container.children[index], label));
 }
 
-function syncMovement(now, office = movement.officeState()) {
+function syncMovement(now, office = movement.officeState(), underDepartureFlash = false) {
   if (!movementChanged && !officeChanged && !changedGates.size) return;
+  // Hold the previously rendered poses until the flash covers the disappearance.
+  // The simulation continues normally, including movement, attacks and resource updates.
+  const visibleOffice = state.mode === 'office' || (state.mode === 'closet' && dom.closet.dataset.view === 'door');
+  const leftRoom = [...state.officeRoom].some(character => !office.room.includes(character));
+  const leftDoorway = state.officeDoorway && state.officeDoorway !== office.doorway
+    && !office.room.includes(state.officeDoorway);
+  const leftFront = state.mode === 'office' && state.flashlight && corridorInView()
+    && displayedFront.some(character => !office.front.includes(character) && !office.room.includes(character));
+  const smoresLeft = displayedSmores && !office.smoresVisible;
+  if (!underDepartureFlash && !state.complete && !state.closetTransition && visibleOffice && !document.hidden
+      && (leftRoom || leftDoorway || leftFront || smoresLeft)) {
+    if (departureSwapTimer === undefined && departureEndTimer === undefined) {
+      departureFlash.hidden = false;
+      departureSwapTimer = setTimeout(() => {
+        departureSwapTimer = undefined;
+        if (!state.complete) syncMovement(performance.now(), movement.officeState(), true);
+        departureEndTimer = setTimeout(() => {
+          departureEndTimer = undefined;
+          departureFlash.hidden = true;
+          if (!state.complete) syncMovement(performance.now());
+        }, 90);
+      }, 90);
+    }
+    return;
+  }
   for (const id of changedCameras) state.characterPreviews.delete(id);
   const cam = CAMERAS[state.cameraIndex];
   const visibleGateChanged = cam.gateStateImages?.gates.some(id => changedGates.has(id));
@@ -703,6 +755,8 @@ function syncMovement(now, office = movement.officeState()) {
       if (visible && !image.getAttribute('src')) image.src = SMORES_ART[pose];
       image.hidden = !visible;
     }
+    displayedFront = [...front];
+    displayedSmores = smoresVisible;
     setCorridorCharacters(front, back);
     setOfficeCharacterState(room, doorway);
   } else if (changedGates.has(OFFICE.gate)) {
@@ -763,6 +817,7 @@ function setMode(mode, withSound = true, force = false) {
   dom.office.hidden = mode !== 'office';
   dom.closet.hidden = !hiding;
   dom.desktop.hidden = mode !== 'desktop' && !watching;
+  if (dom.desktop.hidden) hideNotesNotification();
   if (!watching) delete cameraApp.panel.dataset.opening;
   setStartMenu(false);
   if (!dom.desktop.hidden) {
@@ -1273,6 +1328,8 @@ function finishShift() {
 
 function stopShift() {
   state.complete = true;
+  hideNotesNotification();
+  clearDepartureFlash();
   movement.stop();
   renderHallucination(null);
   clearTimeout(toastTimeout);
@@ -1489,6 +1546,11 @@ function revealGameOver() {
 }
 
 function prepareShift(shift) {
+  hideNotesNotification();
+  notesNotificationShown = false;
+  clearDepartureFlash();
+  displayedFront = [];
+  displayedSmores = false;
   clearDefeatScene();
   cinematics.stop(false);
   deathCinematicPending = false;
@@ -1765,6 +1827,8 @@ function renderGameFrame(frame, now) {
   renderHallucination(frame.hallucination);
   updateClockUI(frame.hours);
   renderResourceState(frame);
+  if (frame.blackout || !frame.computerOn) hideNotesNotification();
+  else maybeShowNotesNotification(frame);
   if (!frame.radioAvailable && radioPlayback) stopRadio();
   if (!frame.finale) autoStartRadio(now);
   renderShadow(frame.shadow);
@@ -2486,7 +2550,7 @@ const menu = createNightMenu(config, {
   onSelectCampaign: id => notesSystem.selectCampaign(id),
   onDeleteCampaign: id => notesSystem.deleteCampaign(id),
   remainingGuards: () => notesSystem.remaining(),
-  onPlayCinematic: (mode, done) => cinematics.play(mode, { onFinish: done })
+  onPlayCinematic: (mode, done) => cinematics.play(mode, { onFinish: done, allowSkip: true })
 });
 dom.game.style.setProperty('--shadow-manifest-duration', `${config.shadow.manifestSeconds}s`);
 dom.game.style.setProperty('--shadow-found-duration', `${config.shadow.foundSeconds}s`);

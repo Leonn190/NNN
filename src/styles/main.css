@@ -63,7 +63,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
 .title-submenu{position:absolute;z-index:2;left:clamp(22px,7cqw,112px);bottom:max(7cqh,28px);width:min(57cqw,710px);max-height:56cqh;overflow:auto;padding:0;color:#f9f1f7;text-shadow:0 2px 8px #000}
 #custom-night{left:var(--title-menu-inset);right:auto;width:min(46cqw,740px);max-height:60cqh;bottom:max(6cqh,28px);padding:0}
 .title-screen[data-submenu="custom"] .title-content{pointer-events:none;padding-top:4cqh}
-.title-screen[data-submenu="custom"] .title-content h1{font-size:clamp(28px,min(10.6cqw,9cqh),148px)}
 #custom-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1.2cqw,16px)}
 .custom-character{position:relative;min-width:0;overflow:hidden;border:1px solid #e7b5c099;border-radius:12px;background:#211127;box-shadow:0 4px 15px #0008,inset 0 0 16px #e09db522}
 .custom-character img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
@@ -114,14 +113,13 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
 @media(max-aspect-ratio:1/1){
   #custom-night{width:calc(100% - 2 * var(--title-menu-inset));bottom:max(5cqh,28px);max-height:63cqh}
   .title-screen[data-submenu="custom"] .title-content{justify-content:flex-start;padding-top:4cqh}
-  .title-screen[data-submenu="custom"] .title-content h1{font-size:clamp(28px,min(12cqw,8cqh),70px)}
   .title-submenu{left:5cqw;width:90cqw;bottom:7cqh;max-height:65cqh}
   .custom-character-name{font-size:clamp(11px,2.6cqw,16px)}
   .extras-grid button{font-size:clamp(11px,2.6cqw,16px)}
 }
 /* Keep the complete main menu on the left, including both new entries. */
 .title-screen:not([data-submenu]) .title-content{padding-block:clamp(12px,5cqh,55px);gap:clamp(8px,3cqh,30px)}
-.title-screen:not([data-submenu]) .title-content h1{font-size:clamp(28px,min(10.6cqw,14cqh),148px)}
+.title-screen .title-content h1{font-size:clamp(28px,min(10.6cqw,14cqh),148px)}
 .title-screen:not([data-submenu]) .title-start{min-height:clamp(25px,5.2cqh,44px);padding:2px 0;font-size:clamp(16px,min(3.2cqw,4.4cqh),40px)}
 .menu-volume-bars{display:inline-flex;align-items:center;gap:.13em;vertical-align:middle}
 .title-start .menu-volume-bars[aria-hidden]{margin-right:0}
@@ -686,8 +684,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
 .map-panel svg{display:block;width:100%;height:auto;filter:drop-shadow(0 2px 4px #000a)}
 .map-room{fill:#302f427a;stroke:#b3a4ce;stroke-width:1.4;vector-effect:non-scaling-stroke}
 .map-room.highlight{fill:#4f3a619c;stroke:#fbbcdc;stroke-width:2;filter:drop-shadow(0 0 3px #e6adff88)}
-.map-stage{fill:#db90b34d;stroke:#fbbeda85;stroke-width:1;vector-effect:non-scaling-stroke}
-.map-opening{stroke-width:2.3;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.map-room-selectable{pointer-events:all;cursor:pointer}
+.map-room-selectable:hover{stroke:#fbbcdc}
+.map-stage{pointer-events:none;fill:#db90b34d;stroke:#fbbeda85;stroke-width:1;vector-effect:non-scaling-stroke}
+.map-opening{pointer-events:none;stroke-width:2.3;vector-effect:non-scaling-stroke;stroke-linecap:round}
 .map-gate{cursor:pointer;pointer-events:auto}
 .gate-hit-area{stroke:transparent;stroke-width:16;stroke-linecap:round;pointer-events:stroke}
 .gate-line{stroke:#ffd447;stroke-width:6.75;stroke-linecap:round;pointer-events:none}
@@ -952,3 +952,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
 .game[data-campaign-ending="black"]::after{animation:campaign-black .7s ease-in-out forwards}
 @keyframes campaign-pink{from{opacity:0}to{opacity:1}}
 @keyframes campaign-black{from{background:#f5a5d1}to{background:#000}}
+
+/* Keep the red preview fade separate from the actual defeat sequence. */
+.title-screen[data-defeat="blackout"] .extras-preview .jumpscare,
+.title-screen[data-defeat="scare"] .extras-preview .jumpscare{display:block}
+.title-screen[data-defeat="scare"] .extras-preview .jumpscare-art{visibility:visible}
+.title-screen[data-defeat="flash"] .extras-preview .death-flash{display:block;background:radial-gradient(ellipse,#f1334d,#8b001a 65%,#290009);animation:extras-red-fade .65s ease-in-out both}
+@keyframes extras-red-fade{0%{opacity:0}30%{opacity:.96}100%{opacity:.25}}
+#custom-night{max-height:49cqh}
+.office-departure-flash{position:absolute;inset:0;z-index:35;pointer-events:none;background:#0b0710;opacity:.96}
+
+.game:is([data-mode="desktop"],[data-mode="cameras"]) .office-departure-flash,.game[data-mode="closet"]:has(.closet-view[data-view="back"]) .office-departure-flash{visibility:hidden}

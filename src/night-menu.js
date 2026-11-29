@@ -200,7 +200,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
         if (token !== previewToken) return;
         stopPreview();
         $('#extras-list button').focus({ preventScroll: true });
-      }, timing.flashMs);
+      }, Math.max(timing.flashMs, 650));
     }
     function reveal() {
       if (token !== previewToken) return;
@@ -212,7 +212,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
       title.dataset.defeat = 'scare';
       const cycle = isShadow ? config.shadow.jumpscareMs
         : isBottomClown ? timing.clownBottomCycleMs : timing.cycleMs;
-      previewTimer = setTimeout(flash, cycle + timing.finalHoldMs);
+      previewTimer = setTimeout(flash, cycle + timing.finalHoldMs + 180);
     }
     previewTimer = setTimeout(reveal, timing.blackoutMs);
   }
@@ -389,7 +389,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
   renderVolumeSetting();
   volumeButton?.addEventListener('click', () => {
     if (!masterVolume) return;
-    masterVolume.setLevel((masterVolume.level + 1) % 5);
+    masterVolume.setLevel(masterVolume.level % 4 + 1);
     renderVolumeSetting();
     cancelMusicFade();
     fadeMusic();

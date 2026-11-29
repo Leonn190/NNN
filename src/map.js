@@ -71,6 +71,21 @@ function makeCameraMap({ canvas, onSelect, onToggleGate, onDeniedGate = () => {}
   for (const room of VENUE.rooms) {
     const points = room.points.map(([x,y]) => `${X(x)},${Y(y)}`).join(' ');
     const polygon = makeSvg('polygon',{points,class:'map-room','data-room':room.id});
+    const roomCameras = CAMERAS.filter(cam => cam.room === room.id);
+    if (roomCameras.length) {
+      polygon.classList.add('map-room-selectable');
+      polygon.addEventListener('click', event => {
+        if (roomCameras.length === 1) { onSelect(roomCameras[0].id); return; }
+        // SVG coordinates are independent of monitor scaling and browser zoom.
+        const point = svg.createSVGPoint();
+        point.x = event.clientX; point.y = event.clientY;
+        const local = point.matrixTransform(svg.getScreenCTM().inverse());
+        const ordered = [...roomCameras].sort((a,b) => (cameraPinPositions[b.id]?.[1] ?? b.y) - (cameraPinPositions[a.id]?.[1] ?? a.y));
+        const ys = room.points.map(([, y]) => y);
+        const middle = (Math.min(...ys) + Math.max(...ys)) / 2;
+        onSelect(local.y < Y(middle) ? ordered[0].id : ordered[ordered.length - 1].id);
+      });
+    }
     svg.append(polygon);
     polygons.set(room.id,polygon);
   }

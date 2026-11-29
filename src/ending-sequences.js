@@ -111,6 +111,7 @@ function createCinematics() {
   const closeButton = document.querySelector('#cinematic-close');
   const enableAudio = document.querySelector('#cinematic-enable-audio');
   let mode = null;
+  let skippable = false;
   let onClose = null;
   let previousFocus = null;
   let timers = [];
@@ -256,7 +257,7 @@ function createCinematics() {
     creditsEpilogue = true;
     credits.classList.remove('is-visible');
     root.classList.add('is-epilogue');
-    root.style.setProperty('--outro-ms', (CREDIT_SILENT_OUTRO_SECONDS * 1000) + 'ms');
+    root.style.setProperty('--outro-ms', ((CREDIT_SILENT_OUTRO_SECONDS - 1) * 1000) + 'ms');
   }
 
   // Captura o som da música sem redirecionar nem silenciar o áudio original.
@@ -330,7 +331,7 @@ function createCinematics() {
       else if (rhythm) hasRhythmPulse(position);
       showCreditsPage(page);
     }
-    if (soundFailed && position >= duration) { stop(); return; }
+    if (position >= duration - 1) { stop(); return; }
     if (typeof requestAnimationFrame === 'function') {
       creditsFrame = requestAnimationFrame(creditsTick);
     } else {
@@ -376,11 +377,12 @@ function createCinematics() {
     later(typeDeathLine, panMs);
   }
 
-  function play(kind, { onFinish } = {}) {
+  function play(kind, { onFinish, allowSkip = false } = {}) {
     if (!ASSETS[kind]) throw new Error('Cena desconhecida: ' + kind);
     stop(false);
     const sceneToken = ++token;
     mode = kind;
+    skippable = allowSkip;
     onClose = onFinish || null;
     previousFocus = document.activeElement;
     creditsShot = -1;
@@ -401,7 +403,9 @@ function createCinematics() {
     missing.replaceChildren();
     enableAudio.hidden = true;
     closeButton.textContent = kind === 'credits' ? 'PULAR CRÉDITOS' : 'CONTINUAR';
-    closeButton.focus({ preventScroll: true });
+    closeButton.hidden = !skippable;
+    if (skippable) closeButton.focus({ preventScroll: true });
+    else { root.tabIndex = -1; root.focus({ preventScroll: true }); }
 
     image.onload = () => {
       if (sceneToken !== token) return;
@@ -454,11 +458,11 @@ function createCinematics() {
       if (mode === 'credits') startCreditsRhythm(token);
     }).catch(() => {});
   });
-  closeButton.addEventListener('click', () => stop());
+  closeButton.addEventListener('click', () => { if (skippable) stop(); });
   document.addEventListener('keydown', event => {
     if (mode && event.key === 'Escape') {
       event.preventDefault();
-      stop();
+      if (skippable) stop();
     }
   });
   window.addEventListener('resize', resizeDeathImage);
