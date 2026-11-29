@@ -380,6 +380,8 @@ window.NathGame.localConfig = {
     "cameraAudio": {
       "duration": 3,
       "cooldown": 9,
+      "repeatDirectFactor": 0.2,
+      "maxNavigationFactor": 1.2,
       "factors": [
         1,
         1,
@@ -552,6 +554,7 @@ window.NathGame.localConfig = {
       }
     },
     "specialVoices": {
+      "minGapSeconds": 1.5,
       "campaignNights": [
         5,
         6,
@@ -1401,7 +1404,7 @@ window.NathGame.localConfig = {
           },
           "maid": {
             "corridor": [
-              3.26,
+              3.55,
               0.074
             ]
           },
@@ -1454,11 +1457,15 @@ window.NathGame.localConfig = {
     },
     "cameraIntervalSlowdown": {
       "default": 0.3,
-      "padrao": 0.4
+      "padrao": 0.4,
+      "residualSeconds": {
+        "default": 2.5,
+        "padrao": 3.5
+      }
     },
     "difficulty": {
-      "maxIntervalReduction": 0.5,
-      "padraoMaxIntervalReduction": 0.55,
+      "maxIntervalReduction": 0.54,
+      "padraoMaxIntervalReduction": 0.58,
       "maxReactionReduction": 0.2
     }
   },

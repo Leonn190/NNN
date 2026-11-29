@@ -16,8 +16,9 @@ function createEffects(config, routes, actors) {
   let globalNoise = 0;
   let cachedDt = -1, cachedMean = 0;
 
-  const activeAudio = (actor, now = 0) => actor.audioStimulus && now < actor.audioStimulus.ends
-    ? actor.audioStimulus : null;
+  // Navigation remembers the stimulus until the next decision; attack acoustics still expire.
+  const activeAudio = actor => actor.audioStimulus;
+  const consumeAudio = actor => { actor.audioStimulus = null; actor.heardDirectAudio = false; };
   const audibleNeighbors = actor => routes.neighbors.get(actor.position).filter(to => {
     const edge = routes.connection(actor.position, to);
     return actor.allowed.has(to) && (!edge.actors || edge.actors.includes(actor.key));
@@ -32,9 +33,18 @@ function createEffects(config, routes, actors) {
     readyAt = now + cameraAudio.cooldown;
     for (const actor of actors) {
       const fromDistance = distance.get(actor.position) ?? Infinity;
-      actor.audioStimulus = fromDistance === 0
-        || audibleNeighbors(actor).some(to => (distance.get(to) ?? Infinity) < fromDistance)
-        ? stimulus : null;
+      if (fromDistance > 2 || (fromDistance !== 0
+          && !audibleNeighbors(actor).some(to => (distance.get(to) ?? Infinity) < fromDistance))) continue;
+      const previous = actor.audioStimulus;
+      const direct = fromDistance <= 1;
+      const repeat = direct && actor.heardDirectAudio;
+      const strength = repeat
+        ? (previous?.camera === camera
+          ? Math.min(cameraAudio.maxNavigationFactor ?? 1.2, previous.strength + (cameraAudio.repeatDirectFactor ?? .2))
+          : (cameraAudio.repeatDirectFactor ?? .2))
+        : 1;
+      actor.audioStimulus = { ...stimulus, strength };
+      if (direct) actor.heardDirectAudio = true;
     }
     return true;
   }
@@ -122,7 +132,7 @@ function createEffects(config, routes, actors) {
 
   function stayWeight(actor, now = 0) {
     const stimulus = activeAudio(actor, now);
-    return stimulus?.distance.get(actor.position) === 0 ? factor(actor.rule.audioModifier) : 1;
+    return stimulus?.distance.get(actor.position) === 0 ? factor(actor.rule.audioModifier * stimulus.strength) : 1;
   }
 
   function weight(actor, to, now = 0) {
@@ -133,9 +143,9 @@ function createEffects(config, routes, actors) {
       const distance = stimulus.distance.get(to) ?? Infinity;
       const fromDistance = stimulus.distance.get(from) ?? Infinity;
       if (distance < fromDistance) {
-        result *= factor(actor.rule.audioModifier * cameraAudio.factors[distance]);
+        result *= factor(actor.rule.audioModifier * cameraAudio.factors[distance] * stimulus.strength);
       } else if (to === from && distance === 0) {
-        result *= factor(actor.rule.audioModifier);
+        result *= factor(actor.rule.audioModifier * stimulus.strength);
       }
     }
     if (actor.rule.hidingPlaces?.includes(to)) result *= factor(actor.rule.hidingBonus);
@@ -143,7 +153,7 @@ function createEffects(config, routes, actors) {
   }
 
   return {
-    startAudio, prepare, integrate, weight, stayWeight, attackBar,
+    startAudio, consumeAudio, prepare, integrate, weight, stayWeight, attackBar,
     perceivedNoise: () => globalNoise,
     audioDeadline: now => now < audio?.ends ? audio.ends : Infinity,
     staticActive: now => now < staticUntil,
@@ -157,9 +167,9 @@ function createEffects(config, routes, actors) {
       const distance = stimulus.distance.get(actor.position) ?? Infinity;
       const modifiers = Object.fromEntries(audibleNeighbors(actor).flatMap(to => {
         const ring = stimulus.distance.get(to) ?? Infinity;
-        return ring < distance ? [[to, actor.rule.audioModifier * cameraAudio.factors[ring]]] : [];
+        return ring < distance ? [[to, actor.rule.audioModifier * cameraAudio.factors[ring] * stimulus.strength]] : [];
       }));
-      return { camera: stimulus.camera, modifiers };
+      return { camera: stimulus.camera, modifiers, strength: stimulus.strength };
     },
     noiseIntensity: () => globalNoise,
     addNoiseEvent(event) {

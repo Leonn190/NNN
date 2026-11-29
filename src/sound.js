@@ -48,7 +48,7 @@ class SoundEngine {
     this.eventSounds = effects?.eventSounds;
     this.specialVoiceRules = effects?.specialVoices;
     this.specialVoices = { enabled: effects?.specialVoices?.campaignNights.includes(number) ?? false,
-      used: new Set(), absentSince: 0, absenceRolled: false, padraoInvasion: false };
+      used: new Set(), absentSince: 0, absenceRolled: false, padraoInvasion: false, lastPlayedAt: -Infinity };
   }
   playConfiguredEffect(name) {
     const rule = this.eventSounds?.[name];
@@ -73,10 +73,13 @@ class SoundEngine {
   playSpecialVoice(name, chance = 1) {
     const state = this.specialVoices, rule = this.specialVoiceRules?.[name];
     if (!this.active || !state?.enabled || !rule) return false;
+    const now = performance.now();
+    if (now - state.lastPlayedAt < (this.specialVoiceRules.minGapSeconds ?? 1.5) * 1000) return false;
     const available = (rule.files ?? [rule.file]).filter(file => !state.used.has(file));
     if (!available.length || (chance < 1 && Math.random() >= chance)) return false;
     const file = available[Math.floor(Math.random() * available.length)];
     state.used.add(file);
+    state.lastPlayedAt = now;
     this.playSample(file, rule.volume);
     return true;
   }

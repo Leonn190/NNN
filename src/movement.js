@@ -34,19 +34,45 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     if (actor.approach) actor.approach.defenseReported = true;
     emit('defended', { key: actor.key, reason });
   }
-  const intervalSlowdown = actor => {
-    if (watchingCamera() && !input.cameraObservationBlocked && cameraObserves(actor.position)) {
-      return actor.key === 'padrao'
-        ? movement.cameraIntervalSlowdown.padrao : movement.cameraIntervalSlowdown.default;
-    }
-    return actor.key !== 'gotica' && actor.key !== 'gatinha'
-      && (actor.position === back || actor.position === front) && corridorLit()
-      ? config.effects.flashlight.corridorIntervalSlowdown : 0;
-  };
+  const cameraSlowdown = actor => movement.cameraIntervalSlowdown[actor.key === 'padrao' ? 'padrao' : 'default'];
+  const residualSeconds = actor => movement.cameraIntervalSlowdown.residualSeconds?.[actor.key === 'padrao' ? 'padrao' : 'default'] ?? 0;
+  const directlyObserved = actor => watchingCamera() && cameraObserves(actor.position);
+  const flashlightSlowdown = actor => actor.key !== 'gotica' && actor.key !== 'gatinha'
+    && (actor.position === back || actor.position === front) && corridorLit()
+    ? config.effects.flashlight.corridorIntervalSlowdown : 0;
+
+  // Integrate the linear residual exactly, without depending on frame rate.
+  // Observation and flashlight do not stack; use the stronger slowdown.
+  function slowdownIntegral(actor, dt) {
+    const strength = cameraSlowdown(actor);
+    if (directlyObserved(actor)) return strength * dt;
+    const beam = flashlightSlowdown(actor);
+    const duration = residualSeconds(actor);
+    const remaining = Math.max(0, Math.min(duration, (actor.cameraSlowUntil ?? -Infinity) - now));
+    if (!duration || !remaining || strength <= beam) return beam * dt;
+    const slope = strength / duration;
+    const initial = slope * remaining;
+    const active = Math.min(dt, Math.max(0, (initial - beam) / slope));
+    return beam * dt + (initial - beam) * active - slope * active * active / 2;
+  }
+
   const moveDue = actor => {
     const reduction = smores.intervalReduction();
     const due = reduction < actor.scheduledSeconds ? actor.due - reduction : actor.due;
-    return now + (due - now) / (1 - intervalSlowdown(actor));
+    const remaining = due - now;
+    if (!(remaining > 0) || !Number.isFinite(remaining)) return due;
+    if (directlyObserved(actor)) return now + remaining / (1 - cameraSlowdown(actor));
+    const beam = flashlightSlowdown(actor);
+    const duration = residualSeconds(actor);
+    const residual = (actor.cameraSlowUntil ?? -Infinity) - now;
+    if (!duration || residual <= 0) return now + remaining / (1 - beam);
+    let low = remaining, high = remaining / (1 - Math.max(cameraSlowdown(actor), beam));
+    for (let i = 0; i < 40; i++) {
+      const mid = (low + high) / 2;
+      if (mid - slowdownIntegral(actor, mid) < remaining) low = mid;
+      else high = mid;
+    }
+    return now + high;
   };
   const camerasAvailable = () => resources.computerOn() && !electrical.failed();
   const canUse = (actor, edge) => edge && (!edge.actors || edge.actors.includes(actor.key))
@@ -127,7 +153,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
       const allowed = new Set(rule.positions);
       return {
         ...character, allowed, previous: null, pending: null, lastCounterattackAt: -Infinity,
-        noise: 0, light: 0, audioStimulus: null, progress,
+        noise: 0, light: 0, audioStimulus: null, heardDirectAudio: false, cameraSlowUntil: -Infinity, progress,
         reaction: interpolate(rule.reaction, progress),
         targetBonus: rule.targetBonus ? interpolate(rule.targetBonus, progress) : 0,
         firstIntervalReduction: rule.firstIntervalReduction ? interpolate(rule.firstIntervalReduction, progress) : 0,
@@ -249,7 +275,8 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
       const to = surpriseEntries[objective];
       actor.previous = from;
       actor.position = to;
-      actor.pending = actor.audioStimulus = actor.retreat = null;
+      actor.pending = actor.retreat = null;
+      effects.consumeAudio(actor);
       recover(actor, 1);
       approach.begin(actor, objective);
       actor.approach.surprise = true;
@@ -318,6 +345,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
   function withdraw(actor, kind, intervalFactor) {
     const from = actor.position;
     const to = drawWeighted(random, retreatChoices(actor, kind));
+    effects.consumeAudio(actor);
     if (to !== undefined) {
       flickerCorridor(from, to);
       actor.previous = from;
@@ -454,6 +482,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
 
   function transition(actor, choice, to) {
     const from = actor.position;
+    effects.consumeAudio(actor);
     const roomWasEmpty = to === office && officeVacant();
     actor.pending = null;
     if (choice.stationary) actor.stage++;
@@ -604,6 +633,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
   function expire(actor) {
     const { to, free, blockedByGate, startedAt = now - movement.retryWindow } = actor.pending;
     actor.pending = null;
+    effects.consumeAudio(actor);
     if (free) actor.freeMoves--;
     effects.retain(actor);
     const retainedMoves = actor.route
@@ -712,6 +742,7 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
       if (actor.pending || moveDue(actor) > now) continue;
       actor.retreat = null;
       const choice = choose(actor);
+      effects.consumeAudio(actor);
       if (!choice) continue;
       if (actor.approach || (!choice.stationary && !choice.stay)) flickerCorridor(actor.position, choice.to);
       if (choice.abandon) {
@@ -839,8 +870,9 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
       const elapsed = end - now;
       for (const actor of actors) {
         if (!actor.pending && !actor.approach && Number.isFinite(actor.due)) {
-          actor.due += elapsed * intervalSlowdown(actor);
+          actor.due += slowdownIntegral(actor, elapsed);
         }
+        if (directlyObserved(actor)) actor.cameraSlowUntil = end + residualSeconds(actor);
       }
     }
     const activeInput = { ...noiseInput(radio, computerOn), corridorLight, clownLight };
@@ -924,6 +956,9 @@ function createMovement(config, { random = Math.random, hallucinationRandom = Ma
     const flashlightActivated = current?.flashlight && !input.flashlight;
     const computerReturn = input.computerInterface && current?.view === 'office' && !current.computerInterface;
     input = { ...current };
+    for (const actor of actors) {
+      if (directlyObserved(actor)) actor.cameraSlowUntil = now + residualSeconds(actor);
+    }
     if (flashlightActivated && resources.flashlightAvailable(now)
         && (input.clownLight || officeLightAvailable())) {
       effects.addNoiseEvent('flashlightOn', now);

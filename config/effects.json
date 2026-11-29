@@ -2,6 +2,8 @@
   "cameraAudio": {
     "duration": 3,
     "cooldown": 9,
+    "repeatDirectFactor": 0.2,
+    "maxNavigationFactor": 1.2,
     "factors": [
       1,
       1,
@@ -174,6 +176,7 @@
     }
   },
   "specialVoices": {
+    "minGapSeconds": 1.5,
     "campaignNights": [
       5,
       6,
