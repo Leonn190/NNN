@@ -86,7 +86,7 @@
         </div>
       </form>
     </section>
-    <section class="extras-menu title-submenu" id="extras-menu" aria-label="Extras: sustos e finais" hidden>
+    <section class="extras-menu title-submenu" id="extras-menu" aria-label="Extras: sustos, finais e comandos" hidden>
       <div id="extras-list" class="extras-grid">
         <button type="button" data-scare="original.gif">Principal</button>
         <button type="button" data-scare="gotica.gif">Gótica</button>
@@ -99,7 +99,22 @@
         <button type="button" data-cinematic="credits">Créditos · Final das 9 noites</button>
         <button type="button" data-cinematic="death">12ª morte · Armários</button>
       </div>
-      <div class="custom-actions"><button type="button" id="close-extras">Voltar</button></div>
+      <div class="custom-actions">
+        <button type="button" id="close-extras">Voltar</button>
+        <button type="button" id="open-commands">Comandos</button>
+      </div>
+    </section>
+    <section class="commands-menu title-submenu" id="commands-menu" aria-label="Comandos secretos" hidden>
+      <h2>Comandos secretos</h2>
+      <p>Use os atalhos no menu principal, fora dos Extras. Segure L e N e pressione a terceira tecla.</p>
+      <dl>
+        <dt><kbd>L</kbd> + <kbd>N</kbd> + <kbd>1</kbd> a <kbd>9</kbd></dt>
+        <dd>Altera a Campanha 1 para a noite escolhida. Se não houver campanha, cria uma. As notas existentes são preservadas.</dd>
+        <dt><kbd>L</kbd> + <kbd>N</kbd> + <kbd>C</kbd></dt>
+        <dd>Registra a primeira estrela e desbloqueia a Custom Night e os Extras.</dd>
+      </dl>
+      <p>Os dois comandos pedem confirmação antes de alterar o progresso.</p>
+      <div class="custom-actions"><button type="button" id="close-commands">Voltar</button></div>
     </section>
     <section class="tutorial-menu" id="tutorial-menu" role="dialog" aria-modal="true" aria-label="Tutorial: controles do escritório" hidden>
       <img src="./public/images/tutorial-escritorio.png" alt="Guia de controles do escritório: comandos por clique e teclado" loading="lazy" draggable="false">

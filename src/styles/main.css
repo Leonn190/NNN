@@ -95,6 +95,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #ffd3e8;outline-
 .custom-modifiers{margin-top:clamp(5px,1cqh,10px)}
 .extras-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,1cqh,10px)}
 .extras-grid button{text-align:left;min-width:0}
+.commands-menu{font:500 clamp(11px,min(1.35cqw,2.7cqh),17px)/1.4 var(--mono)}
+.commands-menu h2{margin:0 0 .45em;color:#ffebf5;font-size:1.45em}
+.commands-menu p{margin:.45em 0}
+.commands-menu dl{margin:.65em 0}
+.commands-menu dt{color:#ffd1ea;font-weight:700}
+.commands-menu dd{margin:.25em 0 .75em}
+.commands-menu kbd{display:inline-block;padding:.03em .35em;border:1px solid #d6a5c4a6;border-radius:2px;background:rgba(13,9,19,.88);font:inherit;color:#ffebf5}
+.commands-menu .custom-actions{margin-top:.65em}
 .extras-preview{position:absolute;z-index:8;inset:0;background:#08070d url("../../public/images/office/states/open-dark.webp") center / auto 100% no-repeat;outline:none}
 .extras-preview[data-scene="closet"]{background-image:url("../../public/images/office/closet/states/open/sala-vazia--porta-vazia.webp");background-size:cover}
 .extras-preview .jumpscare,.extras-preview .death-flash{position:absolute;inset:0}

@@ -26,6 +26,9 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
   const extrasButton = $('#open-extras');
   const customScreen = $('#custom-night');
   const extrasScreen = $('#extras-menu');
+  const commandsScreen = $('#commands-menu');
+  const commandsButton = $('#open-commands');
+  const closeCommands = $('#close-commands');
   const tutorialButton = $('#open-tutorial');
   const tutorialScreen = $('#tutorial-menu');
   const closeTutorial = $('#close-tutorial');
@@ -223,6 +226,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     else delete title.dataset.submenu;
     customScreen.hidden = mode !== 'custom';
     extrasScreen.hidden = mode !== 'extras';
+    commandsScreen.hidden = mode !== 'commands';
     if (tutorialScreen) tutorialScreen.hidden = mode !== 'tutorial';
     titleContent.querySelector('.title-actions').inert = Boolean(mode);
     updateGlitches();
@@ -417,6 +421,10 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
   });
   $('#close-custom').addEventListener('click', () => showSubmenu(null, customButton));
   $('#close-extras').addEventListener('click', () => showSubmenu(null, extrasButton));
+  commandsButton.addEventListener('click', () => {
+    if ((store.stars() & 1) && !extrasScreen.hidden) showSubmenu('commands', closeCommands);
+  });
+  closeCommands.addEventListener('click', () => showSubmenu('extras', commandsButton));
   maxButton.addEventListener('click', () => {
     const target = [5, max, 0][presetStep];
     inputs.forEach(select => { select.value = String(target); });
@@ -465,6 +473,7 @@ function createNightMenu(config, { prepareShift, startShift, onEnter,
     if (event.key !== 'Escape' || title.hidden || title.inert) return;
     if (!preview.hidden) { stopPreview(); $('#extras-list button').focus(); }
     else if (!customScreen.hidden) showSubmenu(null, customButton);
+    else if (!commandsScreen.hidden) showSubmenu('extras', commandsButton);
     else if (!extrasScreen.hidden) showSubmenu(null, extrasButton);
     else if (tutorialScreen && !tutorialScreen.hidden) showSubmenu(null, tutorialButton);
   });
